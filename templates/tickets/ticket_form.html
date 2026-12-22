@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Ticket | TicketDesk{% endblock %}
+
+{% block content %}
+  <a class="back-link" href="{% if object %}{% url 'tickets:detail' object.pk %}{% else %}{% url 'tickets:list' %}{% endif %}">
+    <span aria-hidden="true">←</span> {% if object %}Quay lại ticket{% else %}Quay lại danh sách{% endif %}
+  </a>
+  <div class="page-heading page-heading--compact">
+    <div>
+      <span class="eyebrow"><span class="eyebrow__line"></span> {% if object %}CẬP NHẬT THÔNG TIN{% else %}GỬI YÊU CẦU HỖ TRỢ{% endif %}</span>
+      <h1>{% if object %}Chỉnh sửa ticket{% else %}Tạo ticket mới{% endif %}</h1>
+      <p class="page-heading__description">
+        {% if object %}Cập nhật thông tin cần thiết cho yêu cầu này.{% else %}Mô tả vấn đề để đội ngũ hỗ trợ có thể giúp bạn nhanh hơn.{% endif %}
+      </p>
+    </div>
+  </div>
+  <section class="panel form-panel">
+    <form method="post" class="form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="field {% if field.name == 'description' %}field--full{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="field__required" aria-hidden="true"> *</span>{% endif %}</label>
+          {{ field }}
+          {% if field.help_text %}<span class="field__help">{{ field.help_text }}</span>{% endif %}
+          {% for error in field.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">{% if object %}Lưu thay đổi{% else %}Gửi yêu cầu{% endif %} <span aria-hidden="true">→</span></button>
+        <a class="button button--quiet" href="{% if object %}{% url 'tickets:detail' object.pk %}{% else %}{% url 'tickets:list' %}{% endif %}">Hủy</a>
+      </div>
+    </form>
+    {% if not object %}
+      <p class="form-note"><span class="form-note__icon" aria-hidden="true">i</span> Yêu cầu của bạn sẽ được lưu ở trạng thái <strong>Mới</strong>. Bạn có thể theo dõi tiến độ trong danh sách ticket.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Ticket #{{ ticket.pk }} | TicketDesk{% endblock %}
+
+{% block content %}
+  <a class="back-link" href="{% url 'tickets:list' %}"><span aria-hidden="true">←</span> Quay lại danh sách</a>
+  <section class="panel detail-panel">
+    <div class="detail-heading">
+      <div class="detail-heading__main">
+        <span class="eyebrow"><span class="eyebrow__line"></span> CHI TIẾT YÊU CẦU <span class="detail-heading__id">#{{ ticket.pk|stringformat:"04d" }}</span></span>
+        <h1>{{ ticket.title }}</h1>
+        <div class="detail-heading__badges">
+          <span class="status-badge status-badge--{{ ticket.status }}">
+            <span class="status-badge__dot"></span>{{ ticket.get_status_display }}
+          </span>
+          <span class="priority-label priority-label--{{ ticket.get_priority_display|slugify }}">Ưu tiên {{ ticket.get_priority_display|lower }}</span>
+        </div>
+      </div>
+      <div class="detail-actions">
+        {% if user.role == "manager" or user.role == "agent" or ticket.status == "new" %}
+          <a class="button button--secondary" href="{% url 'tickets:update' ticket.pk %}">Chỉnh sửa</a>
+        {% endif %}
+        {% if user.role == "manager" or user.role == "customer" and ticket.status == "new" %}
+          <a class="button button--danger-quiet" href="{% url 'tickets:delete' ticket.pk %}">Xóa ticket</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="detail-content">
+      <article class="description-card">
+        <h2>Mô tả yêu cầu</h2>
+        <div class="description-card__text">{{ ticket.description|linebreaks }}</div>
+      </article>
+      <aside class="detail-sidebar" aria-label="Thông tin ticket">
+        <h2>Thông tin</h2>
+        <dl class="detail-meta">
+          <div class="detail-meta__item">
+            <dt>Danh mục</dt><dd>{{ ticket.category.name }}</dd>
+          </div>
+          <div class="detail-meta__item">
+            <dt>Người tạo</dt><dd><span class="person-chip">{{ ticket.created_by.username|first|upper }}</span>{{ ticket.created_by.username }}</dd>
+          </div>
+          <div class="detail-meta__item">
+            <dt>Người xử lý</dt>
+            <dd>
+              {% if ticket.assignee %}
+                <span class="person-chip person-chip--green">{{ ticket.assignee.username|first|upper }}</span>{{ ticket.assignee.username }}
+              {% else %}
+                <span class="muted-text">Chưa phân công</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div class="detail-meta__item">
+            <dt>Ngày tạo</dt><dd>{{ ticket.created_at|date:"d/m/Y · H:i" }}</dd>
+          </div>
+          <div class="detail-meta__item">
+            <dt>Cập nhật gần nhất</dt><dd>{{ ticket.updated_at|date:"d/m/Y · H:i" }}</dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+  </section>
+{% endblock %}
