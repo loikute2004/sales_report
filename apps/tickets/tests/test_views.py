@@ -144,6 +144,28 @@ class TicketViewTests(TestCase):
         self.assertEqual(self.own_ticket.status, Ticket.Status.IN_PROGRESS)
         self.assertEqual(self.own_ticket.assignee, self.agent)
 
+    def test_manager_cannot_assign_a_ticket_that_was_closed(self):
+        self.own_ticket.status = Ticket.Status.CLOSED
+        self.own_ticket.save(update_fields=["status"])
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("tickets:update", args=[self.own_ticket.pk]),
+            {
+                "title": self.own_ticket.title,
+                "description": self.own_ticket.description,
+                "category": self.category.pk,
+                "priority": self.own_ticket.priority,
+                "status": Ticket.Status.IN_PROGRESS,
+                "assignee": self.agent.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, Ticket.Status.CLOSED)
+        self.assertIsNone(self.own_ticket.assignee)
+
     def test_non_customer_cannot_create_ticket(self):
         self.client.force_login(self.agent)
 

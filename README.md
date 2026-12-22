@@ -1,105 +1,210 @@
 # TicketDesk
 
-TicketDesk là ứng dụng web tiếp nhận và xử lý yêu cầu hỗ trợ nội bộ. Dự án
-được thực hiện theo giáo trình Full-stack Python/Django Rainscales 2026.
-README này ghi lại kết quả bài tập Tuần 4 — Django core: từ model tới view.
+TicketDesk là ứng dụng web tiếp nhận và xử lý yêu cầu hỗ trợ nội bộ, được
+thực hiện theo giáo trình Full-stack Python/Django Rainscales 2026.
 
-## Báo cáo Tuần 4
+README này ghi lại kết quả Tuần 5 — ORM nâng cao và PostgreSQL.
+
+## Báo cáo Tuần 5
 
 ### Mục tiêu
 
-- Dựng project Django và tổ chức code theo app nghiệp vụ.
-- Tạo custom User, model nghiệp vụ và trang quản trị.
-- Hoàn thiện luồng đăng nhập, CRUD ticket và phân quyền theo vai trò.
-- Chạy được capstone tại máy local với dữ liệu mẫu.
+- Chuyển môi trường phát triển của TicketDesk từ SQLite sang PostgreSQL.
+- Dùng Django ORM để lọc, nhóm, tổng hợp và sắp xếp dữ liệu.
+- Tạo trang thống kê ticket theo trạng thái và nhân viên xử lý.
+- Tạo dữ liệu thử nghiệm lớn và dùng công cụ profiling để tìm điểm nghẽn.
+- Tối ưu truy vấn quan hệ, thêm index và bảo vệ cập nhật nghiệp vụ bằng
+  transaction.
 
 ### Nội dung đã thực hiện
 
-- Khởi tạo `config/` với settings riêng cho `dev`, `test`, `prod`; cấu hình
-  `AUTH_USER_MODEL = "accounts.User"` ngay từ đầu.
-- Tạo app `accounts` với vai trò `customer`, `agent`, `manager`.
-- Tạo các model `Category`, `Ticket`, `Comment`; dùng trạng thái và ưu tiên
-  có lựa chọn rõ ràng, cùng quan hệ người tạo, người xử lý, danh mục và bình
-  luận.
-- Đăng ký tài khoản, danh mục, ticket và bình luận trong Django admin.
-- Xây dựng trang đăng nhập/đăng xuất và các trang danh sách, chi tiết, tạo,
-  cập nhật, xóa ticket.
-- Áp dụng giới hạn dữ liệu theo vai trò ở server:
-  - Khách hàng chỉ xem ticket của mình; chỉ tạo ticket và sửa/xóa ticket còn
-    ở trạng thái “Mới”.
-  - Nhân viên hỗ trợ chỉ xem ticket được giao cho mình và có thể cập nhật.
-  - Quản lý xem được mọi ticket, cập nhật trạng thái và phân công nhân viên.
-- Danh sách ticket có lọc trạng thái và phân trang tối đa 20 bản ghi.
-- Thêm giao diện tiếng Việt, responsive và migration ban đầu cho hai app.
+- PostgreSQL 16 là database mặc định cho dev và production; cấu hình kết nối
+  bằng `DATABASE_URL`, nạp biến local từ `.env`.
+- SQLite in-memory chỉ dùng cho bộ test nhanh.
+- Thêm Docker Compose tối giản cho PostgreSQL cùng health check và volume bền
+  vững.
+- Trang `/reports/` chỉ dành cho quản lý; số liệu được tính trực tiếp ở
+  database bằng `Count`, `Q`, `annotate` và `order_by(F(...))`.
+- Danh sách ticket hỗ trợ lọc kết hợp theo trạng thái, mức ưu tiên và từ khóa
+  trong tiêu đề/mô tả.
+- Thêm lệnh `seed_tickets` tạo dữ liệu theo batch 1.000 bản ghi; mặc định tạo
+  10.000 ticket.
+- Thêm index cho các đường truy vấn lọc trạng thái/ngày tạo và nhân viên/trạng
+  thái.
+- Tối ưu danh sách và trang admin bằng `select_related` để lấy Category,
+  người tạo và người xử lý cùng truy vấn ticket.
+- Dùng `transaction.atomic` và `select_for_update` khi cập nhật/phân công;
+  ticket đã đóng không thể bị phân công, tài khoản nhận việc phải là agent
+  đang hoạt động.
+- Tách form của agent và manager để nhân viên không tự chuyển ticket cho người
+  khác.
+- Thêm Django Debug Toolbar chỉ trong dev và các test kiểm tra giới hạn truy
+  vấn.
 
 ### Đối chiếu đầu ra giáo trình
 
-| Đầu ra Tuần 4 | Kết quả |
+| Đầu ra Tuần 5 | Kết quả |
 |---|---|
-| Khung dự án và custom User | Hoàn thành |
-| Model, migration và Django admin | Hoàn thành |
-| CRUD Ticket trên web | Hoàn thành |
-| Đăng nhập/đăng xuất và quyền theo vai trò | Hoàn thành |
-| Capstone chạy local | Hoàn thành |
+| TicketDesk chạy trên PostgreSQL | Đã chạy và kiểm thử trên PostgreSQL 16.16 trong Docker |
+| Thống kê theo trạng thái và người xử lý | Hoàn thành |
+| Seed khoảng 10.000 ticket | Hoàn thành bằng management command |
+| Tìm và xử lý truy vấn N+1 | Danh sách/admin dùng `select_related`; test giới hạn truy vấn; đo trực tiếp 20 ticket: 48 truy vấn trước tối ưu và 1 sau |
+| Index và đo kế hoạch truy vấn | Đã thêm index; `EXPLAIN ANALYZE` xác nhận dùng `ticket_status_created_idx` |
+| Cập nhật nghiệp vụ an toàn | `atomic`, khóa dòng và test trường hợp ticket đã đóng |
 
-### Kiểm thử đã thực hiện
+### Kết quả đo và giới hạn môi trường
 
-- 14 Django tests: đăng nhập bắt buộc, giới hạn ticket theo quyền, tạo/cập
-  nhật/xóa, mã hóa mật khẩu và phân trang.
-- 8 pytest cho chức năng Sales Report từ Tuần 1.
-- Django system check, kiểm tra migration và Ruff lint.
+Đo trên PostgreSQL 16.16 với 10.002 ticket đã nạp, sử dụng Django development
+settings và Django Test Client. Sau một request khởi động, mỗi trang được gọi
+100 lần:
+
+| Trang | Median | p95 | Tổng SQL tối đa | Query bảng ticket |
+|---|---:|---:|---:|---:|
+| Danh sách `/` | 45,55 ms | 72,56 ms | 4 | 2 |
+| Dashboard `/reports/` | 30,93 ms | 50,91 ms | 5 | 3 |
+
+Đây là số đo local bằng Test Client, không đại diện cho thời gian phản hồi qua
+mạng hoặc môi trường production. `EXPLAIN (ANALYZE, BUFFERS)` cho truy vấn
+ticket mới nhất theo trạng thái sử dụng `ticket_status_created_idx`, với
+execution time 0,042 ms và 4 shared-buffer hits trong lần đo này. Kết quả phụ
+thuộc vào môi trường và cache.
+
+Đối chiếu riêng 20 dòng ticket có truy cập Category/người tạo/người xử lý:
+truy vấn tuần tự không `select_related` phát sinh 48 SQL queries; queryset tối
+ưu phát sinh 1. Dashboard tổng hợp workload của toàn bộ agent trong một truy
+vấn aggregate, không tăng số query theo số agent.
 
 ## Công nghệ và cấu trúc
 
-- Python 3.12, Django 5.2, `uv`.
-- SQLite dùng cho môi trường phát triển và test. PostgreSQL thuộc nội dung
-  Tuần 5.
-- `apps/accounts/`: user và vai trò.
-- `apps/tickets/`: model, form, admin, view và URL của ticket.
-- `config/settings/`: cấu hình theo môi trường.
-- `templates/`, `static/`: giao diện và stylesheet.
-- `docs/`: tài liệu yêu cầu, thiết kế và đặc tả đã làm ở các tuần trước.
-- `src/sales_report/`: bài CLI đọc CSV từ Tuần 1, được giữ lại trong repo.
+- Python 3.12, Django 5.2, PostgreSQL 16, psycopg 3, `uv`.
+- `apps/accounts/`: custom User và vai trò.
+- `apps/tickets/`: model, form, ORM service, views, tests và seed command.
+- `config/settings/`: cấu hình theo môi trường; `test.py` dùng SQLite in-memory.
+- `docker-compose.yml`: database PostgreSQL cho môi trường phát triển.
+- `static/`, `templates/`: giao diện TicketDesk.
+- `docs/`: tài liệu yêu cầu, thiết kế và API đã xây dựng ở các tuần trước.
+- `src/sales_report/`: bài CLI đọc CSV từ Tuần 1.
 
-## Chạy trên máy local
+## Chạy local với PostgreSQL
 
-### 1. Cài dependencies và tạo database
+### 1. Cấu hình môi trường
 
 ```bash
+cp .env.example .env
 uv sync
+```
+
+`.env` dành cho local và không được commit. Các giá trị mẫu trong `.env.example`
+chỉ dùng trên máy phát triển, không dùng khi triển khai production.
+
+### 2. Bật PostgreSQL
+
+Đảm bảo Docker Desktop đã chạy. Trong WSL, bật WSL Integration cho distro đang
+dùng để gọi `docker`; nếu Docker Desktop có sẵn CLI Windows nhưng chưa bật
+integration, có thể gọi `docker.exe` trực tiếp:
+
+```bash
+docker compose up -d --wait db
+# WSL chưa tích hợp Docker CLI:
+docker.exe compose up -d --wait db
+```
+
+Database dùng port `5432` và volume `ticketdesk_pgdata`, nên dữ liệu vẫn còn
+khi container được khởi động lại.
+
+### 3. Tạo schema và tài khoản quản trị
+
+```bash
 uv run python manage.py migrate
-```
-
-### 2. Tạo tài khoản quản trị
-
-```bash
 uv run python manage.py createsuperuser
-```
-
-### 3. Khởi chạy web
-
-```bash
 uv run python manage.py runserver
 ```
 
-- TicketDesk: <http://127.0.0.1:8000/>
-- Django admin: <http://127.0.0.1:8000/admin/>
+Truy cập TicketDesk tại <http://127.0.0.1:8000/> và admin tại
+<http://127.0.0.1:8000/admin/>. Trong admin, đặt vai trò `manager` cho tài
+khoản quản trị; tạo ít nhất một tài khoản `customer` và một `agent` đang hoạt
+động trước khi tạo dữ liệu seed.
 
-Trong Django admin, tạo danh mục và tài khoản thử nghiệm với các vai trò
-`customer`, `agent`, `manager`. Gán vai trò trong phần quản lý người dùng;
-người dùng mới mặc định là `customer`. Mật khẩu được Django hash trước khi
-lưu. Sau khi tạo tài khoản và danh mục, đăng nhập bằng từng vai trò để kiểm
-tra quyền truy cập.
+### 4. Tạo 10.000 ticket mẫu
 
-## Lệnh kiểm tra
+```bash
+uv run python manage.py seed_tickets
+```
+
+Hoặc chọn số lượng và seed ngẫu nhiên:
+
+```bash
+uv run python manage.py seed_tickets --count 10000 --seed 42
+```
+
+Mỗi lần chạy lệnh sẽ thêm số ticket mới được chỉ định; lệnh không xóa dữ liệu
+hiện có. Tạo tài khoản `customer` và `agent` trước, nếu thiếu lệnh sẽ báo lỗi
+rõ ràng.
+
+## Chuyển dữ liệu local cũ từ SQLite (nếu cần)
+
+Lệnh dưới đây xuất database SQLite cũ sang fixture local rồi nạp vào
+PostgreSQL. Fixture có thể chứa dữ liệu người dùng, không commit file này.
+
+```bash
+DATABASE_URL=sqlite:////duong-dan-tuyet-doi/sales_report/db.sqlite3 \
+  uv run python manage.py dumpdata \
+  --natural-foreign --natural-primary \
+  --exclude contenttypes --exclude auth.permission --indent 2 \
+  > data/ticketdesk-sqlite-export.json
+
+docker compose up -d --wait db
+uv run python manage.py migrate
+uv run python manage.py loaddata data/ticketdesk-sqlite-export.json
+```
+
+Thay `/duong-dan-tuyet-doi/sales_report` bằng đường dẫn repo trên máy của bạn.
+Hãy kiểm tra dữ liệu đã chuyển trước khi xóa hoặc dọn database SQLite cũ.
+
+## Trang thống kê và profiling
+
+- Đăng nhập bằng tài khoản `manager`, mở <http://127.0.0.1:8000/reports/>.
+- Khi chạy settings dev, Django Debug Toolbar có tại
+  <http://127.0.0.1:8000/__debug__/>.
+- Xem kế hoạch truy vấn PostgreSQL bằng `psql`:
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, title, status, created_at
+FROM tickets_ticket
+WHERE status = 'new'
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+Mở client bằng `docker compose exec db psql -U ticketdesk -d ticketdesk` (hoặc
+`docker.exe compose ...` trong WSL chưa tích hợp), sau đó chạy câu SQL trên.
+So sánh thời gian và kế hoạch trước/sau thay đổi trên cùng database có dữ liệu
+seed; tránh kết luận hiệu năng chỉ từ số index hoặc số dòng.
+
+## Kiểm tra
+
+Test suite dùng SQLite in-memory, không cần bật Docker:
 
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.test uv run python manage.py test
 uv run pytest
 uv run ruff check .
 uv run ruff format --check apps/accounts apps/tickets config manage.py
+DJANGO_SETTINGS_MODULE=config.settings.test \
+  uv run python manage.py makemigrations --check --dry-run
+```
+
+Kiểm tra settings dev mà không cần truy vấn database:
+
+```bash
 uv run python manage.py check
-uv run python manage.py makemigrations --check --dry-run
+```
+
+Chạy toàn bộ Django test suite trên PostgreSQL đang bật:
+
+```bash
+uv run python manage.py test --settings=config.settings.dev
 ```
 
 ## Sales Report CLI — Tuần 1
@@ -109,9 +214,3 @@ uv run python manage.py makemigrations --check --dry-run
 ```bash
 uv run sales-report
 ```
-
-## Phạm vi tiếp theo
-
-Tuần 5 sẽ chuyển database sang PostgreSQL, bổ sung truy vấn ORM/thống kê và
-thực hành tối ưu truy vấn. DRF, Celery, Docker và deploy chưa nằm trong phạm
-vi hoàn thành của Tuần 4.

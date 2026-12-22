@@ -25,6 +25,9 @@
         <p class="panel__subtitle">Thông tin mới nhất về các yêu cầu hỗ trợ</p>
       </div>
       <form method="get" class="filter-form">
+        <label class="sr-only" for="search">Tìm ticket</label>
+        <input type="search" name="q" id="search" value="{{ request.GET.q }}"
+               placeholder="Tìm ticket..." aria-label="Tìm theo tiêu đề hoặc mô tả">
         <label class="sr-only" for="status">Lọc theo trạng thái</label>
         <select name="status" id="status">
           <option value="">Tất cả trạng thái</option>
@@ -34,7 +37,16 @@
             </option>
           {% endfor %}
         </select>
-        <button class="button button--secondary" type="submit">Lọc danh sách</button>
+        <label class="sr-only" for="priority">Lọc theo ưu tiên</label>
+        <select name="priority" id="priority">
+          <option value="">Mọi mức ưu tiên</option>
+          {% for value, label in priority_choices %}
+            <option value="{{ value }}" {% if request.GET.priority == value|stringformat:"s" %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="button button--secondary" type="submit">Lọc</button>
       </form>
     </div>
 
@@ -102,13 +114,13 @@
         </span>
         <div class="pagination__controls">
           {% if page_obj.has_previous %}
-            <a class="pagination__button" href="?page={{ page_obj.previous_page_number }}&status={{ request.GET.status }}" aria-label="Trang trước">←</a>
+            <a class="pagination__button" href="?page={{ page_obj.previous_page_number }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}&q={{ request.GET.q|urlencode }}" aria-label="Trang trước">←</a>
           {% else %}
             <span class="pagination__button is-disabled" aria-hidden="true">←</span>
           {% endif %}
           <span class="pagination__current">{{ page_obj.number }} <span>/ {{ page_obj.paginator.num_pages }}</span></span>
           {% if page_obj.has_next %}
-            <a class="pagination__button" href="?page={{ page_obj.next_page_number }}&status={{ request.GET.status }}" aria-label="Trang sau">→</a>
+            <a class="pagination__button" href="?page={{ page_obj.next_page_number }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}&q={{ request.GET.q|urlencode }}" aria-label="Trang sau">→</a>
           {% else %}
             <span class="pagination__button is-disabled" aria-hidden="true">→</span>
           {% endif %}

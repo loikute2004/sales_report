@@ -19,6 +19,10 @@
           <nav class="site-nav" aria-label="Điều hướng chính">
             <a class="site-nav__link {% if request.resolver_match.url_name == 'list' %}is-active{% endif %}"
                href="{% url 'tickets:list' %}">Ticket</a>
+            {% if user.role == "manager" %}
+              <a class="site-nav__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"
+                 href="{% url 'tickets:dashboard' %}">Thống kê</a>
+            {% endif %}
             {% if user.is_staff or user.role == "manager" %}
               <a class="site-nav__link" href="{% url 'admin:index' %}">Quản trị</a>
             {% endif %}
