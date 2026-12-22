@@ -82,6 +82,26 @@ class TicketApiTests(TestCase):
         response = self.client.get(reverse("api:ticket-list"))
         self.assertEqual(response.data["count"], 3)
 
+    def test_category_list_detail_are_authenticated_and_read_only(self):
+        response = self.client.get(reverse("api:category-list"))
+        self.assertEqual(response.status_code, 401)
+
+        self.authenticate(self.customer)
+        response = self.client.get(reverse("api:category-list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+
+        response = self.client.get(
+            reverse("api:category-detail", kwargs={"pk": self.category.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["name"], self.category.name)
+        response = self.client.post(
+            reverse("api:category-list"),
+            {"name": "Không được tạo qua API"},
+        )
+        self.assertEqual(response.status_code, 405)
+
     def test_customer_can_create_but_agent_cannot_create_ticket(self):
         payload = {
             "title": "Cần hỗ trợ",
@@ -165,6 +185,112 @@ class TicketApiTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.exists())
 
+    def test_authorized_comment_list_and_create_uses_authenticated_author(self):
+        self.authenticate(self.customer)
+        url = reverse("api:ticket-comments", kwargs={"ticket_pk": self.ticket.pk})
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+        response = self.client.post(
+            url,
+            {"content": "Đã cung cấp thêm thông tin.", "author": self.agent.pk},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["author"], self.customer.pk)
+        self.assertEqual(Comment.objects.get().author, self.customer)
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+        response = self.client.post(url, {"content": "x" * 10001})
+        self.assertEqual(response.status_code, 400)
+
+    def test_ticket_update_delete_and_invalid_payloads(self):
+        self.authenticate(self.customer)
+        detail_url = reverse("api:ticket-detail", kwargs={"pk": self.ticket.pk})
+        response = self.client.patch(detail_url, {"title": "Tiêu đề đã cập nhật"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["title"], "Tiêu đề đã cập nhật")
+
+        response = self.client.patch(detail_url, {"priority": 99})
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(
+            reverse("api:ticket-list"),
+            {
+                "title": "Thiếu danh mục hợp lệ",
+                "description": "Payload sai.",
+                "category": 99999,
+                "priority": Ticket.Priority.LOW,
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+
+        response = self.client.get(
+            reverse("api:ticket-detail", kwargs={"pk": self.other_ticket.pk})
+        )
+        self.assertEqual(response.status_code, 404)
+        response = self.client.delete(detail_url)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Ticket.objects.filter(pk=self.ticket.pk).exists())
+
+    def test_manager_can_replace_ticket_and_agent_cannot_change_out_of_scope_ticket(
+        self,
+    ):
+        self.authenticate(self.manager)
+        detail_url = reverse(
+            "api:ticket-detail",
+            kwargs={"pk": self.other_ticket.pk},
+        )
+        response = self.client.put(
+            detail_url,
+            {
+                "title": "Yêu cầu đã phân loại",
+                "description": "Mô tả thay thế.",
+                "category": self.category.pk,
+                "priority": Ticket.Priority.HIGH,
+                "status": Ticket.Status.RESOLVED,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], Ticket.Status.RESOLVED)
+
+        self.authenticate(self.agent)
+        response = self.client.patch(detail_url, {"title": "Truy cập ngoài phạm vi"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_invalid_login_refresh_and_cross_user_logout_are_rejected(self):
+        response = self.client.post(
+            reverse("api:token-obtain"),
+            {"username": "customer", "password": "not-the-password"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+        refresh = RefreshToken.for_user(self.customer)
+        response = self.client.post(
+            reverse("api:token-refresh"),
+            {"refresh": str(refresh)},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+
+        self.authenticate(self.other_customer)
+        response = self.client.post(
+            reverse("api:token-blacklist"),
+            {"refresh": str(refresh)},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_openapi_schema_and_swagger_ui_are_available_without_login(self):
+        response = self.client.get(reverse("api-schema"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("/api/tickets/", response.data["paths"])
+
+        response = self.client.get(reverse("api-docs"))
+        self.assertEqual(response.status_code, 200)
+
     def test_jwt_login_logout_blacklists_the_refresh_token(self):
         response = self.client.post(
             reverse("api:token-obtain"),
@@ -202,6 +328,11 @@ class TicketApiTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 201)
                 attachment_id = response.data["id"]
+                response = self.client.get(upload_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.data), 1)
+                self.assertIn("download_url", response.data[0])
+
                 download_url = reverse(
                     "api:attachment-download",
                     kwargs={"ticket_pk": self.ticket.pk, "pk": attachment_id},
@@ -210,6 +341,13 @@ class TicketApiTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
+                self.authenticate(self.other_customer)
+                response = self.client.get(upload_url)
+                self.assertEqual(response.status_code, 404)
+                response = self.client.get(download_url)
+                self.assertEqual(response.status_code, 404)
+
+                self.authenticate(self.customer)
                 response = self.client.post(
                     upload_url,
                     {"file": self._uploaded_text_file("payload.exe", b"nope")},

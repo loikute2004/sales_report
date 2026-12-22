@@ -1,4 +1,5 @@
 from pathlib import PurePosixPath
+from typing import Any
 
 from django.urls import reverse
 from drf_spectacular.types import OpenApiTypes
@@ -16,8 +17,8 @@ class CategorySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class RejectUnknownFieldsMixin:
-    def to_internal_value(self, data):
+class RejectUnknownFieldsMixin(serializers.Serializer):
+    def to_internal_value(self, data: Any) -> Any:
         unknown_fields = set(data.keys()) - set(self.fields)
         if unknown_fields:
             raise serializers.ValidationError(
@@ -77,7 +78,7 @@ class StaffTicketWriteSerializer(TicketWriteSerializer):
         fields = [*TicketWriteSerializer.Meta.fields, "status"]
 
 
-class AssignTicketSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+class AssignTicketSerializer(RejectUnknownFieldsMixin):
     assignee = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.filter(
             role=User.Role.AGENT,

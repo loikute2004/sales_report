@@ -3,7 +3,9 @@ from django.db.models import Count, F, Q
 
 from apps.accounts.models import User
 
-from .models import Ticket
+from .models import Category, Ticket
+
+TicketChanges = dict[str, str | int | Category | User | None]
 
 
 class TicketClosedError(Exception):
@@ -11,7 +13,7 @@ class TicketClosedError(Exception):
 
 
 @transaction.atomic
-def update_ticket(ticket_id: int, changes: dict[str, object]) -> Ticket:
+def update_ticket(ticket_id: int, changes: TicketChanges) -> Ticket:
     ticket = Ticket.objects.select_for_update().get(pk=ticket_id)
     original_status = ticket.status
     allowed_fields = {"title", "description", "category", "priority", "status"}
@@ -22,13 +24,15 @@ def update_ticket(ticket_id: int, changes: dict[str, object]) -> Ticket:
             setattr(ticket, field, changes[field])
             update_fields.append(field)
 
-    new_assignee = changes.get("assignee", ticket.assignee)
     if "assignee" in changes:
+        new_assignee = changes["assignee"]
         if original_status == Ticket.Status.CLOSED:
             raise TicketClosedError("Ticket đã đóng")
         if new_assignee != ticket.assignee:
             if new_assignee is not None and (
-                new_assignee.role != User.Role.AGENT or not new_assignee.is_active
+                not isinstance(new_assignee, User)
+                or new_assignee.role != User.Role.AGENT
+                or not new_assignee.is_active
             ):
                 raise ValueError("Người xử lý phải là nhân viên hỗ trợ đang hoạt động.")
             ticket.assignee = new_assignee

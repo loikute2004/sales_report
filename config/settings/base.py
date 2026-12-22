@@ -13,7 +13,7 @@ SECRET_KEY = os.getenv(
     "django-insecure-local-development-key-do-not-use-in-production",
 )
 DEBUG = False
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS: list[str] = []
 
 INSTALLED_APPS = [
     "django.contrib.admin",

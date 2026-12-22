@@ -20,6 +20,8 @@ data/ticketdesk-sqlite-export.json
 
 # Pytest
 .pytest_cache/
+.coverage
+htmlcov/
 
 # Django local database
 db.sqlite3
