@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Comment, Ticket
+from .models import Attachment, Category, Comment, Ticket
 
 
 @admin.register(Category)
@@ -23,3 +23,10 @@ class CommentAdmin(admin.ModelAdmin):
     list_display = ["id", "ticket", "author", "created_at"]
     search_fields = ["content", "ticket__title", "author__username"]
     readonly_fields = ["created_at"]
+
+
+@admin.register(Attachment)
+class AttachmentAdmin(admin.ModelAdmin):
+    list_display = ["id", "original_filename", "ticket", "uploaded_by", "created_at"]
+    search_fields = ["original_filename", "ticket__title", "uploaded_by__username"]
+    readonly_fields = ["created_at", "size", "content_type"]
