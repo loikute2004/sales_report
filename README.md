@@ -6,6 +6,24 @@ thực hiện theo giáo trình Full-stack Python/Django Rainscales 2026.
 README này tổng hợp cách chạy TicketDesk và các kết quả đã triển khai theo
 từng tuần của giáo trình.
 
+## Frontend căn bản — Tuần 9
+
+TicketDesk tiếp tục dùng Django templates và CSS hiện có, không chuyển sang SPA.
+HTMX 2.0.3 được nạp từ CDN để tìm kiếm/lọc ticket theo tiêu đề, mô tả, trạng
+thái và ưu tiên mà không tải lại trang. Manager có thể cập nhật trạng thái ticket
+ngay trong danh sách; phần bảng được render lại từ server. Phân trang AJAX vẫn
+cập nhật URL trình duyệt, còn các form và liên kết tiếp tục hoạt động khi
+JavaScript/HTMX không tải được.
+
+Trang danh sách, chi tiết, tạo ticket, dashboard, đăng nhập và trạng thái xuất
+báo cáo dùng layout chung từ `base.html`. Danh sách ticket chuyển từ bảng rộng
+sang thẻ thông tin xếp dọc trên màn hình nhỏ; form tìm kiếm, dashboard, trang
+chi tiết và tạo ticket cũng có bố cục responsive.
+
+Mọi POST HTMX gửi CSRF token qua header; cập nhật trạng thái chỉ dành cho
+manager và kiểm tra status theo choices của model trước khi gọi service nghiệp
+vụ. HTMX chỉ thay fragment của kết quả, không thay cả trang.
+
 ## Tác vụ nền và tích hợp — Tuần 8
 
 TicketDesk sử dụng Celery với Redis để gửi email sau khi ticket đổi trạng thái,
@@ -64,6 +82,15 @@ uv run python manage.py makemigrations --check --dry-run
 uv run ruff check .
 uv run ruff format --check apps/accounts apps/tickets config manage.py
 ```
+
+### Kiểm tra tương tác frontend
+
+```bash
+uv run pytest apps/tickets/tests/test_views.py
+```
+
+Test xác nhận full page và HTMX partial, tìm kiếm, cập nhật trạng thái manager,
+validation input, phân quyền và cấu hình CSRF header.
 
 ## Báo cáo Tuần 5 — ORM nâng cao và PostgreSQL
 
