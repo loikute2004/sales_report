@@ -9,7 +9,8 @@
     <link rel="icon" href="{% static 'ticketdesk.svg' %}" type="image/svg+xml">
     <link rel="stylesheet" href="{% static 'css/ticketdesk.css' %}">
   </head>
-  <body class="{% block body_class %}{% endblock %}">
+  <body class="{% block body_class %}{% endblock %}"
+        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <header class="site-header">
       <div class="site-header__inner">
         <a class="brand" href="{% if user.is_authenticated %}{% url 'tickets:list' %}{% else %}{% url 'login' %}{% endif %}">
@@ -58,5 +59,6 @@
         <span class="site-footer__status"><span></span> Hệ thống nội bộ</span>
       </div>
     </footer>
+    <script src="https://unpkg.com/htmx.org@2.0.3" defer></script>
   </body>
 </html>

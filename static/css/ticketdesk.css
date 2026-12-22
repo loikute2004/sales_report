@@ -529,6 +529,42 @@ select:focus,
   font-size: 11px;
 }
 
+.filter-loading {
+  margin: 0;
+  padding: 0 24px 12px;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.htmx-indicator {
+  display: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: block;
+}
+
+.inline-status-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.inline-status-form select {
+  min-height: 30px;
+  max-width: 130px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
+
+.inline-status-form .button {
+  min-height: 30px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+
 .table-wrap {
   overflow-x: auto;
   border-top: 1px solid #edf1f3;
@@ -1555,8 +1591,28 @@ select:focus,
   }
 
   .site-header__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     min-height: 64px;
-    gap: 18px;
+    gap: 0 10px;
+    padding: 7px 0;
+  }
+
+  .site-header__inner .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .site-header__inner .site-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 38px;
+    gap: 22px;
+  }
+
+  .site-header__inner .account-menu {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .brand__mark {
@@ -1661,8 +1717,113 @@ select:focus,
     flex: 1 1 125px;
   }
 
+  .filter-loading {
+    padding: 0 16px 11px;
+  }
+
+  .ticket-table,
+  .ticket-table tbody,
+  .ticket-table tr,
+  .ticket-table td {
+    display: block;
+    width: 100%;
+  }
+
   .ticket-table {
-    min-width: 740px;
+    white-space: normal;
+  }
+
+  .ticket-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ticket-table tbody {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    background: #f8fafb;
+  }
+
+  .ticket-table tbody tr {
+    padding: 8px 13px;
+    border: 1px solid #e8eef1;
+    border-radius: 9px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgb(34 68 90 / 4%);
+  }
+
+  .ticket-table td,
+  .ticket-table th:first-child,
+  .ticket-table td:first-child,
+  .ticket-table th:last-child,
+  .ticket-table td:last-child {
+    display: grid;
+    min-height: 0;
+    grid-template-columns: 90px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 8px 2px;
+    border-top: 1px solid #f0f3f5;
+    white-space: normal;
+  }
+
+  .ticket-table td:first-child {
+    border-top: 0;
+  }
+
+  .ticket-table td::before {
+    color: #8b9ca7;
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .ticket-table td[data-label="Yêu cầu"] {
+    align-items: start;
+  }
+
+  .ticket-table td[data-label="Yêu cầu"] .ticket-title,
+  .ticket-table td[data-label="Yêu cầu"] .ticket-category {
+    grid-column: 2;
+    max-width: 100%;
+  }
+
+  .ticket-table td[data-label="Yêu cầu"] .ticket-title {
+    grid-row: 1;
+  }
+
+  .ticket-table td[data-label="Yêu cầu"] .ticket-category {
+    grid-row: 2;
+    margin-top: -5px;
+  }
+
+  .ticket-table .ticket-empty-cell {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .ticket-table .ticket-empty-cell::before {
+    content: none;
+  }
+
+  .ticket-table .empty-state {
+    min-height: 220px;
+    padding: 20px 10px;
+  }
+
+  .inline-status-form {
+    flex-wrap: wrap;
+  }
+
+  .inline-status-form select {
+    max-width: 150px;
   }
 
   .ticket-table th:first-child,

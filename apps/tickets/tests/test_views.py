@@ -83,6 +83,92 @@ class TicketViewTests(TestCase):
         self.assertContains(response, self.own_ticket.title)
         self.assertContains(response, self.other_ticket.title)
 
+    def test_htmx_search_returns_only_the_ticket_results_fragment(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse("tickets:list"),
+            {"q": "Máy in"},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "tickets/_ticket_results.html")
+        self.assertContains(response, self.own_ticket.title)
+        self.assertNotContains(response, self.other_ticket.title)
+        self.assertContains(response, 'hx-swap-oob="outerHTML"')
+        self.assertNotContains(response, "<html")
+
+    def test_manager_can_change_status_inline_with_htmx(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("tickets:status-update", args=[self.own_ticket.pk]),
+            {
+                "new_status": Ticket.Status.RESOLVED,
+                "q": "Máy in",
+                "status": "",
+                "priority": "",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "tickets/_ticket_results.html")
+        self.assertContains(response, "Máy in lỗi")
+        self.assertNotContains(response, "Ứng dụng bị treo")
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, Ticket.Status.RESOLVED)
+
+    def test_manager_can_change_status_without_htmx(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("tickets:status-update", args=[self.own_ticket.pk]),
+            {"new_status": Ticket.Status.RESOLVED},
+        )
+
+        self.assertRedirects(response, reverse("tickets:list"))
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, Ticket.Status.RESOLVED)
+
+    def test_inline_status_change_rejects_invalid_status(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("tickets:status-update", args=[self.own_ticket.pk]),
+            {"new_status": "not-a-status"},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, Ticket.Status.NEW)
+
+    def test_only_manager_can_change_status_inline(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.post(
+            reverse("tickets:status-update", args=[self.own_ticket.pk]),
+            {"new_status": Ticket.Status.RESOLVED},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, Ticket.Status.NEW)
+
+    def test_ticket_list_has_progressive_htmx_and_csrf_configuration(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(reverse("tickets:list"))
+
+        self.assertContains(response, "htmx.org@2.0.3")
+        self.assertContains(response, "hx-headers=")
+        self.assertContains(response, 'hx-trigger="input changed delay:300ms"')
+        self.assertContains(response, 'hx-trigger="change"')
+        self.assertContains(response, 'id="ticket-results"')
+
     def test_customer_can_create_ticket_owned_by_themselves(self):
         self.client.force_login(self.customer)
 

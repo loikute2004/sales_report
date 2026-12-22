@@ -1,0 +1,136 @@
+{% if is_htmx_request %}
+  <span class="heading-count" id="ticket-count" hx-swap-oob="outerHTML">
+    {{ page_obj.paginator.count }}
+  </span>
+{% endif %}
+<div id="ticket-results">
+  <div class="table-wrap">
+    <table class="ticket-table">
+      <thead>
+        <tr>
+          <th scope="col">Mã</th>
+          <th scope="col">Yêu cầu</th>
+          <th scope="col">Trạng thái</th>
+          <th scope="col">Ưu tiên</th>
+          <th scope="col">Người tạo</th>
+          <th scope="col">Người xử lý</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ticket in tickets %}
+          <tr>
+            <td data-label="Mã">
+              <span class="ticket-id">#{{ ticket.pk|stringformat:"04d" }}</span>
+            </td>
+            <td data-label="Yêu cầu">
+              <a class="ticket-title" href="{% url 'tickets:detail' ticket.pk %}">
+                {{ ticket.title }}
+              </a>
+              <span class="ticket-category">{{ ticket.category.name }}</span>
+            </td>
+            <td data-label="Trạng thái">
+              <span class="status-badge status-badge--{{ ticket.status }}">
+                <span class="status-badge__dot"></span>{{ ticket.get_status_display }}
+              </span>
+              {% if user.role == "manager" %}
+                <form method="post" class="inline-status-form"
+                      action="{% url 'tickets:status-update' ticket.pk %}"
+                      hx-post="{% url 'tickets:status-update' ticket.pk %}"
+                      hx-include="#search, #status, #priority"
+                      hx-target="#ticket-results"
+                      hx-swap="outerHTML"
+                      hx-indicator="#ticket-loading">
+                  {% csrf_token %}
+                  <label class="sr-only" for="ticket-status-{{ ticket.pk }}">
+                    Trạng thái mới cho ticket #{{ ticket.pk }}
+                  </label>
+                  <select name="new_status" id="ticket-status-{{ ticket.pk }}">
+                    {% for value, label in status_choices %}
+                      <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>
+                        {{ label }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                  <button class="button button--quiet button--small" type="submit">
+                    Cập nhật
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+            <td data-label="Ưu tiên">
+              <span class="priority-label priority-label--{{ ticket.get_priority_display|slugify }}">
+                {{ ticket.get_priority_display }}
+              </span>
+            </td>
+            <td data-label="Người tạo">
+              <span class="person-name">{{ ticket.created_by.username }}</span>
+            </td>
+            <td data-label="Người xử lý">
+              {% if ticket.assignee %}
+                <span class="assignee">
+                  <span class="assignee__avatar">{{ ticket.assignee.username|first|upper }}</span>
+                  {{ ticket.assignee.username }}
+                </span>
+              {% else %}
+                <span class="muted-text">Chưa phân công</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td class="ticket-empty-cell" colspan="6">
+              <div class="empty-state">
+                <span class="empty-state__icon" aria-hidden="true">⌕</span>
+                <strong>Chưa có ticket nào</strong>
+                <span>
+                  {% if request.GET.q or request.GET.status or request.GET.priority %}
+                    Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.
+                  {% else %}
+                    Các yêu cầu hỗ trợ sẽ xuất hiện ở đây.
+                  {% endif %}
+                </span>
+                {% if user.role == "customer" and not request.GET.q and not request.GET.status %}
+                  <a class="button button--secondary" href="{% url 'tickets:create' %}">
+                    Tạo yêu cầu đầu tiên
+                  </a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Phân trang">
+      <span class="pagination__summary">
+        Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }}
+        trong {{ page_obj.paginator.count }} yêu cầu
+      </span>
+      <div class="pagination__controls">
+        {% if page_obj.has_previous %}
+          <a class="pagination__button"
+             href="?q={{ request.GET.q|urlencode }}&amp;status={{ request.GET.status|urlencode }}&amp;priority={{ request.GET.priority|urlencode }}&amp;page={{ page_obj.previous_page_number }}"
+             hx-get="?q={{ request.GET.q|urlencode }}&amp;status={{ request.GET.status|urlencode }}&amp;priority={{ request.GET.priority|urlencode }}&amp;page={{ page_obj.previous_page_number }}"
+             hx-target="#ticket-results" hx-swap="outerHTML" hx-push-url="true"
+             aria-label="Trang trước">←</a>
+        {% else %}
+          <span class="pagination__button is-disabled" aria-hidden="true">←</span>
+        {% endif %}
+        <span class="pagination__current">
+          {{ page_obj.number }} <span>/ {{ page_obj.paginator.num_pages }}</span>
+        </span>
+        {% if page_obj.has_next %}
+          <a class="pagination__button"
+             href="?q={{ request.GET.q|urlencode }}&amp;status={{ request.GET.status|urlencode }}&amp;priority={{ request.GET.priority|urlencode }}&amp;page={{ page_obj.next_page_number }}"
+             hx-get="?q={{ request.GET.q|urlencode }}&amp;status={{ request.GET.status|urlencode }}&amp;priority={{ request.GET.priority|urlencode }}&amp;page={{ page_obj.next_page_number }}"
+             hx-target="#ticket-results" hx-swap="outerHTML" hx-push-url="true"
+             aria-label="Trang sau">→</a>
+        {% else %}
+          <span class="pagination__button is-disabled" aria-hidden="true">→</span>
+        {% endif %}
+      </div>
+    </nav>
+  {% endif %}
+</div>

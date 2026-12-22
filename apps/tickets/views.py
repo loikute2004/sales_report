@@ -5,7 +5,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+    QueryDict,
+)
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import (
@@ -81,11 +87,44 @@ class TicketListView(LoginRequiredMixin, TicketListQuerysetMixin, ListView):
     context_object_name = "tickets"
     paginate_by = 20
 
+    def get_template_names(self):
+        if self.request.headers.get("HX-Request") == "true":
+            return ["tickets/_ticket_results.html"]
+        return super().get_template_names()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["status_choices"] = Ticket.Status.choices
         context["priority_choices"] = Ticket.Priority.choices
+        context["is_htmx_request"] = self.request.headers.get("HX-Request") == "true"
         return context
+
+
+class TicketStatusUpdateView(RoleRequiredMixin, View):
+    allowed_roles = (User.Role.MANAGER,)
+    http_method_names = ["post", "options"]
+
+    def post(self, request, pk):
+        ticket = get_object_or_404(Ticket.objects.all(), pk=pk)
+        new_status = request.POST.get("new_status", "")
+        valid_statuses = {value for value, _label in Ticket.Status.choices}
+        if new_status not in valid_statuses:
+            return HttpResponseBadRequest("Trạng thái ticket không hợp lệ.")
+
+        update_ticket(ticket.pk, {"status": new_status})
+        if request.headers.get("HX-Request") != "true":
+            return redirect("tickets:list")
+
+        filtered_query = QueryDict("", mutable=True)
+        for field in ("q", "status", "priority", "page"):
+            values = request.POST.getlist(field)
+            if values:
+                filtered_query.setlist(field, values)
+        request.GET = filtered_query
+
+        list_view = TicketListView()
+        list_view.setup(request)
+        return list_view.get(request)
 
 
 class TicketDashboardView(RoleRequiredMixin, TemplateView):
