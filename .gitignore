@@ -26,6 +26,7 @@ htmlcov/
 # Django local database
 db.sqlite3
 media/
+backups/
 
 # Ruff
 .ruff_cache/

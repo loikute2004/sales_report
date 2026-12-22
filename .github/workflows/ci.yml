@@ -75,6 +75,15 @@ jobs:
       - name: Check migrations
         run: uv run python manage.py makemigrations --check --dry-run
 
+      - name: Check production settings
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: CI-only-not-for-deployment-8f02d7e1-41c5-462c-aa72-98b94233e17d
+          ALLOWED_HOSTS: localhost
+          SECURE_HSTS_INCLUDE_SUBDOMAINS: "true"
+          SECURE_HSTS_PRELOAD: "true"
+        run: uv run python manage.py check --deploy
+
   container:
     name: Build container image
     if: github.event_name == 'pull_request'
