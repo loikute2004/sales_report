@@ -23,18 +23,19 @@ def update_ticket(ticket_id: int, changes: dict[str, object]) -> Ticket:
             update_fields.append(field)
 
     new_assignee = changes.get("assignee", ticket.assignee)
-    if "assignee" in changes and new_assignee != ticket.assignee:
+    if "assignee" in changes:
         if original_status == Ticket.Status.CLOSED:
             raise TicketClosedError("Ticket đã đóng")
-        if new_assignee is not None and (
-            new_assignee.role != User.Role.AGENT or not new_assignee.is_active
-        ):
-            raise ValueError("Người xử lý phải là nhân viên hỗ trợ đang hoạt động.")
-        ticket.assignee = new_assignee
-        if new_assignee is not None and "status" not in changes:
-            ticket.status = Ticket.Status.IN_PROGRESS
-            update_fields.append("status")
-        update_fields.append("assignee")
+        if new_assignee != ticket.assignee:
+            if new_assignee is not None and (
+                new_assignee.role != User.Role.AGENT or not new_assignee.is_active
+            ):
+                raise ValueError("Người xử lý phải là nhân viên hỗ trợ đang hoạt động.")
+            ticket.assignee = new_assignee
+            if new_assignee is not None and "status" not in changes:
+                ticket.status = Ticket.Status.IN_PROGRESS
+                update_fields.append("status")
+            update_fields.append("assignee")
 
     if not update_fields:
         return ticket

@@ -214,3 +214,44 @@ uv run python manage.py test --settings=config.settings.dev
 ```bash
 uv run sales-report
 ```
+
+## REST API — Tuần 6
+
+TicketDesk cung cấp API REST dùng Django REST Framework, JWT, lọc/tìm kiếm/
+phân trang, phân quyền theo vai trò, OpenAPI và Swagger UI. Chi tiết endpoint,
+payload và quyền truy cập xem tại [`docs/api/ticketdesk-api.md`](docs/api/ticketdesk-api.md).
+
+Sau khi chạy server và migrate:
+
+```bash
+uv run python manage.py migrate
+uv run python manage.py runserver
+```
+
+- Swagger UI: <http://127.0.0.1:8000/api/docs/>
+- OpenAPI JSON: <http://127.0.0.1:8000/api/schema/>
+- Đăng nhập lấy JWT: `POST /api/auth/login/`; gửi access token qua header
+  `Authorization: Bearer <access_token>`.
+- Refresh: `POST /api/auth/refresh/`; logout thu hồi refresh token tại
+  `POST /api/auth/logout/`.
+- Access token hết hạn sau 5 phút; refresh token sau 1 ngày. API đăng nhập bị
+  giới hạn tốc độ; dữ liệu nghiệp vụ luôn yêu cầu xác thực.
+
+### Dùng Bruno
+
+Mở collection tại [`docs/bruno/TicketDesk`](docs/bruno/TicketDesk), chọn môi
+trường `Local`, điền username/password của tài khoản dev và chạy `Login`.
+Collection lưu access/refresh token từ phản hồi đăng nhập. Cần tạo trước các
+tài khoản manager, agent và customer, cùng ít nhất một danh mục; biến
+`ticketId`, `categoryId`, `agentId` trong môi trường có thể chỉnh theo dữ liệu
+local. Không lưu mật khẩu hay token thật vào collection.
+
+### Kiểm thử API và migration
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.test \
+  uv run python manage.py test apps.tickets.tests.test_api
+DJANGO_SETTINGS_MODULE=config.settings.test \
+  uv run python manage.py makemigrations --check --dry-run
+uv run python manage.py spectacular --validate --file /tmp/ticketdesk-openapi.yaml
+```

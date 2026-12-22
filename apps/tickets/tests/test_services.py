@@ -52,6 +52,14 @@ class TicketServiceTests(TestCase):
         self.assertIsNone(self.ticket.assignee)
         self.assertEqual(self.ticket.status, Ticket.Status.CLOSED)
 
+    def test_closed_ticket_rejects_repeated_assignment(self):
+        self.ticket.assignee = self.agent
+        self.ticket.status = Ticket.Status.CLOSED
+        self.ticket.save(update_fields=["assignee", "status"])
+
+        with self.assertRaises(TicketClosedError):
+            update_ticket(self.ticket.pk, {"assignee": self.agent})
+
     def test_only_active_agents_can_be_assigned(self):
         with self.assertRaises(ValueError):
             update_ticket(self.ticket.pk, {"assignee": self.customer})
