@@ -1,0 +1,135 @@
+name: ticketdesk
+
+x-app-service: &app-service
+  build:
+    context: .
+  image: ticketdesk:local
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+    SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+    DATABASE_URL: "postgresql://${POSTGRES_USER:-ticketdesk}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ticketdesk}"
+    REDIS_URL: redis://redis:6379/0
+    REDIS_CACHE_URL: redis://redis:6379/1
+    EMAIL_HOST: ${COMPOSE_EMAIL_HOST:-mailpit}
+    EMAIL_PORT: ${EMAIL_PORT:-1025}
+    EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-ticketdesk@localhost}
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ticketdesk}
+      POSTGRES_USER: ${POSTGRES_USER:-ticketdesk}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - ticketdesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-ticketdesk} -d ${POSTGRES_DB:-ticketdesk}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - ticketdesk_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_HOST_PORT:-8025}:8025"
+
+  migrate:
+    <<: *app-service
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    restart: "no"
+
+  web:
+    <<: *app-service
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8000}:8000"
+    volumes:
+      - ticketdesk_media:/app/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    stop_grace_period: 30s
+
+  worker:
+    <<: *app-service
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "worker",
+        "--loglevel=INFO",
+        "--concurrency=${CELERY_WORKER_CONCURRENCY:-2}",
+      ]
+    volumes:
+      - ticketdesk_media:/app/media
+    depends_on:
+      web:
+        condition: service_healthy
+
+  beat:
+    <<: *app-service
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "beat",
+        "--loglevel=INFO",
+        "--schedule=/var/lib/celery/celerybeat-schedule",
+      ]
+    volumes:
+      - ticketdesk_beat_data:/var/lib/celery
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  ticketdesk_pgdata:
+  ticketdesk_redis_data:
+  ticketdesk_media:
+  ticketdesk_beat_data:

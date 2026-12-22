@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Thống kê ticket | TicketDesk{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow"><span class="eyebrow__line"></span> TỔNG QUAN VẬN HÀNH</span>
+      <h1>Thống kê</h1>
+      <p class="page-heading__description">Tình hình tiếp nhận và xử lý yêu cầu hỗ trợ.</p>
+    </div>
+    <div class="page-heading__actions">
+      <a class="button button--secondary" href="{% url 'tickets:list' %}">Xem danh sách ticket</a>
+      <form method="post" action="{% url 'tickets:report-export-create' %}">
+        {% csrf_token %}
+        <button class="button button--primary" type="submit">Xuất Excel</button>
+      </form>
+    </div>
+  </div>
+
+  <section class="stats-grid" aria-label="Tổng quan ticket">
+    <article class="stat-card stat-card--blue">
+      <span class="stat-card__label">Tổng ticket</span>
+      <strong class="stat-card__number">{{ dashboard.total }}</strong>
+      <span class="stat-card__hint">Tất cả yêu cầu đã ghi nhận</span>
+      <span class="stat-card__mark" aria-hidden="true">#</span>
+    </article>
+    <article class="stat-card stat-card--green">
+      <span class="stat-card__label">Chưa phân công</span>
+      <strong class="stat-card__number">{{ dashboard.unassigned }}</strong>
+      <span class="stat-card__hint">Đang chờ người xử lý</span>
+      <span class="stat-card__mark" aria-hidden="true">↗</span>
+    </article>
+  </section>
+
+  <div class="dashboard-grid">
+    <section class="panel dashboard-panel" aria-labelledby="status-summary-title">
+      <div class="panel__toolbar">
+        <div>
+          <h2 class="panel__title" id="status-summary-title">Ticket theo trạng thái</h2>
+          <p class="panel__subtitle">Phân bổ khối lượng công việc hiện tại</p>
+        </div>
+      </div>
+      <div class="status-summary">
+        {% for status in dashboard.statuses %}
+          <a class="status-summary__row" href="{% url 'tickets:list' %}?status={{ status.value }}">
+            <span class="status-summary__name">
+              <span class="status-badge__dot status-badge__dot--{{ status.value }}"></span>
+              {{ status.label }}
+            </span>
+            <span class="status-summary__bar" aria-hidden="true">
+              <span style="width: {{ status.percent }}%"></span>
+            </span>
+            <strong>{{ status.total }}</strong>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel dashboard-panel" aria-labelledby="agent-workload-title">
+      <div class="panel__toolbar">
+        <div>
+          <h2 class="panel__title" id="agent-workload-title">Khối lượng theo nhân viên</h2>
+          <p class="panel__subtitle">Ticket đang mở và tổng số được giao</p>
+        </div>
+      </div>
+      <div class="workload-list">
+        {% for agent in dashboard.agents %}
+          <div class="workload-row">
+            <span class="assignee__avatar">{{ agent.username|first|upper }}</span>
+            <span class="workload-row__name">{{ agent.username }}</span>
+            <span class="workload-row__count"><strong>{{ agent.open_count }}</strong> đang mở</span>
+            <span class="workload-row__total">{{ agent.total_assigned }} tổng</span>
+          </div>
+        {% empty %}
+          <div class="dashboard-empty">
+            Chưa có tài khoản nhân viên hỗ trợ đang hoạt động.
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

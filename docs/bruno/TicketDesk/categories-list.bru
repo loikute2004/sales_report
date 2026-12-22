@@ -1,0 +1,15 @@
+meta {
+  name: List categories
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/categories/
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

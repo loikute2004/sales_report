@@ -1,0 +1,19 @@
+meta {
+  name: Assign ticket
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/tickets/{{ticketId}}/assign/
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  assignee: {{agentId}}
+}
