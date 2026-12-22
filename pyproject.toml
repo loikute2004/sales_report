@@ -7,7 +7,9 @@ authors = [
     { name = "loikute2004", email = "nguyenhuuloiqt1510@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "django>=5.2,<5.3",
+]
 
 [project.scripts]
 sales-report = "sales_report:main"
@@ -33,6 +35,9 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/*.py" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"
