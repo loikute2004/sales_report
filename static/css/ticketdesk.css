@@ -338,6 +338,17 @@ textarea {
   font-size: 13px;
 }
 
+.page-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-heading__actions form {
+  margin: 0;
+}
+
 .button {
   display: inline-flex;
   min-height: 41px;

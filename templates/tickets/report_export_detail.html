@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Xuất báo cáo | TicketDesk{% endblock %}
+
+{% block head %}
+  {% if report_export.status == "queued" or report_export.status == "processing" %}
+    <meta http-equiv="refresh" content="5">
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow"><span class="eyebrow__line"></span> BÁO CÁO EXCEL</span>
+      <h1>Xuất dữ liệu ticket</h1>
+      <p class="page-heading__description">
+        Yêu cầu #{{ report_export.pk }} · tạo lúc {{ report_export.created_at|date:"d/m/Y H:i" }}
+      </p>
+    </div>
+    <a class="button button--secondary" href="{% url 'tickets:dashboard' %}">Quay lại thống kê</a>
+  </div>
+
+  <section class="panel report-export-panel" aria-live="polite">
+    <h2 class="panel__title">Trạng thái: {{ report_export.get_status_display }}</h2>
+    {% if report_export.status == "queued" %}
+      <p>Yêu cầu đang chờ worker nhận xử lý. Trang sẽ tự cập nhật sau vài giây.</p>
+    {% elif report_export.status == "processing" %}
+      <p>Đang tổng hợp dữ liệu và tạo tệp Excel. Trang sẽ tự cập nhật sau vài giây.</p>
+    {% elif report_export.status == "ready" %}
+      <p>Báo cáo đã sẵn sàng để tải xuống.</p>
+      <a class="button button--primary"
+         href="{% url 'tickets:report-export-download' report_export.pk %}">
+        Tải báo cáo .xlsx
+      </a>
+    {% else %}
+      <p class="notice notice--error">{{ report_export.error_message }}</p>
+      <p>Hãy quay lại trang thống kê để tạo một yêu cầu xuất mới.</p>
+    {% endif %}
+  </section>
+{% endblock %}

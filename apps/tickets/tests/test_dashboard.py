@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -9,6 +10,7 @@ from apps.tickets.models import Category, Ticket
 
 class TicketDashboardTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.category = Category.objects.create(name="Phần cứng")
         self.customer = User.objects.create_user(
             username="customer",

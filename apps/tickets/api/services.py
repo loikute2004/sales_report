@@ -43,6 +43,9 @@ def close_ticket(ticket_id):
         raise TicketConflict
     ticket.status = Ticket.Status.CLOSED
     ticket.save(update_fields=["status", "updated_at"])
+    from apps.tickets.tasks import notify_status_changed
+
+    transaction.on_commit(lambda: notify_status_changed.delay(ticket.pk))
     return ticket
 
 

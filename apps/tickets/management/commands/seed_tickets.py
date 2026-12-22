@@ -5,6 +5,7 @@ from django.db import transaction
 
 from apps.accounts.models import User
 from apps.tickets.models import Category, Ticket
+from apps.tickets.signals import invalidate_dashboard_stats
 
 
 class Command(BaseCommand):
@@ -93,6 +94,7 @@ class Command(BaseCommand):
 
             if batch:
                 Ticket.objects.bulk_create(batch, batch_size=batch_size)
+            transaction.on_commit(invalidate_dashboard_stats)
 
         batch_count = ((count - 1) // batch_size) + 1
         self.stdout.write(
