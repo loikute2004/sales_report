@@ -9,7 +9,13 @@
       <h1>Thống kê</h1>
       <p class="page-heading__description">Tình hình tiếp nhận và xử lý yêu cầu hỗ trợ.</p>
     </div>
-    <a class="button button--secondary" href="{% url 'tickets:list' %}">Xem danh sách ticket</a>
+    <div class="page-heading__actions">
+      <a class="button button--secondary" href="{% url 'tickets:list' %}">Xem danh sách ticket</a>
+      <form method="post" action="{% url 'tickets:report-export-create' %}">
+        {% csrf_token %}
+        <button class="button button--primary" type="submit">Xuất Excel</button>
+      </form>
+    </div>
   </div>
 
   <section class="stats-grid" aria-label="Tổng quan ticket">

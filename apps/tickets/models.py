@@ -101,6 +101,7 @@ class Ticket(models.Model):
     )
     created_at = models.DateTimeField("Ngày tạo", auto_now_add=True)
     updated_at = models.DateTimeField("Cập nhật lần cuối", auto_now=True)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -125,6 +126,38 @@ class Ticket(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.pk} {self.title}"
+
+
+class TicketReportExport(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Đang chờ"
+        PROCESSING = "processing", "Đang xử lý"
+        READY = "ready", "Sẵn sàng"
+        FAILED = "failed", "Thất bại"
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ticket_report_exports",
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.QUEUED,
+    )
+    file = models.FileField(
+        upload_to="ticket-reports/%Y/%m/",
+        blank=True,
+    )
+    error_message = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Ticket report #{self.pk} ({self.get_status_display()})"
 
 
 class Comment(models.Model):

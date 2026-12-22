@@ -1,9 +1,13 @@
+from typing import Any
+
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, F, Q
 
 from apps.accounts.models import User
 
 from .models import Category, Ticket
+from .signals import DASHBOARD_STATS_CACHE_KEY
 
 TicketChanges = dict[str, str | int | Category | User | None]
 
@@ -45,10 +49,14 @@ def update_ticket(ticket_id: int, changes: TicketChanges) -> Ticket:
         return ticket
 
     ticket.save(update_fields=[*update_fields, "updated_at"])
+    if ticket.status != original_status:
+        from .tasks import notify_status_changed
+
+        transaction.on_commit(lambda: notify_status_changed.delay(ticket.pk))
     return ticket
 
 
-def get_ticket_dashboard_stats() -> dict:
+def _compute_ticket_dashboard_stats() -> dict[str, Any]:
     totals = Ticket.objects.aggregate(
         total=Count("pk"),
         unassigned=Count("pk", filter=Q(assignee__isnull=True)),
@@ -91,3 +99,13 @@ def get_ticket_dashboard_stats() -> dict:
         "statuses": statuses,
         "agents": agents,
     }
+
+
+def get_ticket_dashboard_stats() -> dict[str, Any]:
+    cached_stats: dict[str, Any] | None = cache.get(DASHBOARD_STATS_CACHE_KEY)
+    if cached_stats is not None:
+        return cached_stats
+
+    dashboard_stats = _compute_ticket_dashboard_stats()
+    cache.set(DASHBOARD_STATS_CACHE_KEY, dashboard_stats, timeout=300)
+    return dashboard_stats

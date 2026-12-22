@@ -3,9 +3,69 @@
 TicketDesk là ứng dụng web tiếp nhận và xử lý yêu cầu hỗ trợ nội bộ, được
 thực hiện theo giáo trình Full-stack Python/Django Rainscales 2026.
 
-README này ghi lại kết quả Tuần 5 — ORM nâng cao và PostgreSQL.
+README này tổng hợp cách chạy TicketDesk và các kết quả đã triển khai theo
+từng tuần của giáo trình.
 
-## Báo cáo Tuần 5
+## Tác vụ nền và tích hợp — Tuần 8
+
+TicketDesk sử dụng Celery với Redis để gửi email sau khi ticket đổi trạng thái,
+nhắc ticket quá hạn hằng ngày và xuất báo cáo Excel ở worker nền. Dashboard
+thống kê được cache trong Redis 5 phút; thay đổi ticket sẽ xóa cache sau khi
+transaction commit. Log từ `apps.tickets` được ghi theo JSON để dễ thu thập và
+truy vấn.
+
+### Khởi động Redis và Mailpit
+
+Các dịch vụ phát triển được khai báo trong Docker Compose. Redis dùng database
+0 làm broker và database 1 cho cache; Mailpit nhận SMTP local và hiển thị thư
+tại giao diện web:
+
+```bash
+cp .env.example .env
+uv sync
+docker compose up -d --wait db redis mailpit
+uv run python manage.py migrate
+uv run python manage.py runserver
+```
+
+Trong WSL chưa tích hợp Docker CLI, có thể thay `docker compose` bằng
+`docker.exe compose`. Mở Mailpit tại <http://127.0.0.1:8025/>.
+
+### Chạy worker và lịch nhắc
+
+Mở các terminal riêng trong thư mục dự án:
+
+```bash
+uv run celery -A config worker -l info
+uv run celery -A config beat -l info
+```
+
+Worker xử lý email thông báo và báo cáo nền. Celery Beat lên lịch nhắc ticket
+đang mở đã quá hạn xử lý (3 ngày) lúc 08:00 theo múi giờ `Asia/Ho_Chi_Minh`.
+Thư thông báo được gửi sau khi transaction cập nhật ticket commit thành công.
+
+### Xuất báo cáo Excel và cache
+
+Đăng nhập bằng tài khoản `manager`, mở `/reports/` rồi chọn **Xuất Excel**.
+Trang trạng thái cập nhật tự động và chỉ người tạo yêu cầu mới tải được tệp
+`.xlsx`. Báo cáo đọc dữ liệu theo batch; các nội dung ô có thể bị Excel hiểu
+nhầm là công thức được escape trước khi ghi file.
+
+Dashboard được cache tối đa 300 giây. Tạo, cập nhật, xóa ticket hoặc chạy lệnh
+seed sẽ lên lịch xóa cache sau commit. Môi trường test thay Redis bằng cache
+in-memory, chạy Celery eager và dùng email backend in-memory.
+
+### Kiểm tra Tuần 8
+
+```bash
+uv run pytest
+uv run python manage.py check
+uv run python manage.py makemigrations --check --dry-run
+uv run ruff check .
+uv run ruff format --check apps/accounts apps/tickets config manage.py
+```
+
+## Báo cáo Tuần 5 — ORM nâng cao và PostgreSQL
 
 ### Mục tiêu
 

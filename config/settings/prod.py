@@ -23,3 +23,12 @@ if DATABASE_CONFIG["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured(
         "Production requires PostgreSQL configured through DATABASE_URL."
     )
+
+for required_setting in (
+    "REDIS_URL",
+    "REDIS_CACHE_URL",
+    "EMAIL_HOST",
+    "DEFAULT_FROM_EMAIL",
+):
+    if not os.environ.get(required_setting):
+        raise ImproperlyConfigured(f"{required_setting} must be set in production.")

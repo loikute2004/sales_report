@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Attachment, Category, Comment, Ticket
+from .models import Attachment, Category, Comment, Ticket, TicketReportExport
 
 
 @admin.register(Category)
@@ -30,3 +30,24 @@ class AttachmentAdmin(admin.ModelAdmin):
     list_display = ["id", "original_filename", "ticket", "uploaded_by", "created_at"]
     search_fields = ["original_filename", "ticket__title", "uploaded_by__username"]
     readonly_fields = ["created_at", "size", "content_type"]
+
+
+@admin.register(TicketReportExport)
+class TicketReportExportAdmin(admin.ModelAdmin):
+    list_display = ["id", "requested_by", "status", "created_at", "completed_at"]
+    list_filter = ["status", "created_at"]
+    search_fields = ["requested_by__username"]
+    readonly_fields = [
+        "requested_by",
+        "status",
+        "file",
+        "error_message",
+        "created_at",
+        "completed_at",
+    ]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

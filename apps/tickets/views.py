@@ -1,8 +1,13 @@
+import logging
+
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.http import HttpResponseRedirect
-from django.urls import reverse_lazy
+from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -10,13 +15,16 @@ from django.views.generic import (
     ListView,
     TemplateView,
     UpdateView,
+    View,
 )
 
 from apps.accounts.models import User
 
 from .forms import AgentTicketForm, ManagerTicketForm, TicketForm
-from .models import Ticket
+from .models import Ticket, TicketReportExport
 from .services import TicketClosedError, get_ticket_dashboard_stats, update_ticket
+
+logger = logging.getLogger(__name__)
 
 
 class RoleRequiredMixin(LoginRequiredMixin):
@@ -88,6 +96,71 @@ class TicketDashboardView(RoleRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         context["dashboard"] = get_ticket_dashboard_stats()
         return context
+
+
+class TicketReportExportCreateView(RoleRequiredMixin, View):
+    allowed_roles = (User.Role.MANAGER,)
+
+    def post(self, request, *args, **kwargs):
+        report_export = TicketReportExport.objects.create(requested_by=request.user)
+        from .tasks import generate_ticket_report
+
+        def enqueue_report():
+            try:
+                generate_ticket_report.delay(report_export.pk)
+            except Exception:
+                logger.exception(
+                    "Could not enqueue ticket report export",
+                    extra={
+                        "export_id": report_export.pk,
+                        "status": TicketReportExport.Status.FAILED,
+                    },
+                )
+                TicketReportExport.objects.filter(pk=report_export.pk).update(
+                    status=TicketReportExport.Status.FAILED,
+                    error_message=(
+                        "Không thể đưa báo cáo vào hàng đợi. Vui lòng thử lại."
+                    ),
+                )
+                raise
+
+        transaction.on_commit(enqueue_report)
+        messages.success(request, "Đã đưa báo cáo vào hàng đợi xử lý.")
+        return redirect(
+            reverse("tickets:report-export-detail", kwargs={"pk": report_export.pk})
+        )
+
+
+class TicketReportExportDetailView(RoleRequiredMixin, DetailView):
+    allowed_roles = (User.Role.MANAGER,)
+    model = TicketReportExport
+    template_name = "tickets/report_export_detail.html"
+    context_object_name = "report_export"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(requested_by=self.request.user)
+
+
+class TicketReportExportDownloadView(RoleRequiredMixin, View):
+    allowed_roles = (User.Role.MANAGER,)
+
+    def get(self, request, pk):
+        report_export = get_object_or_404(
+            TicketReportExport,
+            pk=pk,
+            requested_by=request.user,
+            status=TicketReportExport.Status.READY,
+        )
+        if not report_export.file:
+            raise Http404("Báo cáo chưa sẵn sàng.")
+        return FileResponse(
+            report_export.file.open("rb"),
+            as_attachment=True,
+            filename=f"ticketdesk-tickets-{report_export.pk}.xlsx",
+            content_type=(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ),
+        )
 
 
 class TicketDetailView(LoginRequiredMixin, TicketQuerysetMixin, DetailView):
