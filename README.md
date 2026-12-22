@@ -255,3 +255,26 @@ DJANGO_SETTINGS_MODULE=config.settings.test \
   uv run python manage.py makemigrations --check --dry-run
 uv run python manage.py spectacular --validate --file /tmp/ticketdesk-openapi.yaml
 ```
+
+## Testing và chất lượng code — Tuần 7
+
+Test suite dùng pytest-django, factory_boy và Faker để chạy các test CLI, model,
+service và API cùng một lệnh. Database test được cấu hình riêng bằng SQLite
+in-memory; không cần Docker để chạy nhanh bộ test.
+
+```bash
+uv run pytest
+uv run pytest --cov-report=html
+uv run mypy apps/tickets/api apps/tickets/services.py \
+  apps/tickets/models.py apps/accounts/models.py
+uv run ruff check .
+uv run ruff format --check apps/accounts apps/tickets config manage.py
+pre-commit run --all-files
+```
+
+Mặc định pytest thu coverage theo nhánh cho API, model và service TicketDesk,
+hiển thị dòng chưa được kiểm thử và yêu cầu tối thiểu 70%. Các factory dùng
+`UserFactory`, `AgentFactory`, `ManagerFactory`, `CategoryFactory` và
+`TicketFactory` tại `apps/tickets/tests/factories.py`; test API bao phủ
+authentication, quyền/queryset, CRUD, validation, action, comments và
+attachments.

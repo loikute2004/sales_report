@@ -3,7 +3,7 @@ from rest_framework.exceptions import APIException
 
 from apps.accounts.models import User
 from apps.tickets.models import Ticket
-from apps.tickets.services import TicketClosedError, update_ticket
+from apps.tickets.services import TicketChanges, TicketClosedError, update_ticket
 
 
 class TicketConflict(APIException):
@@ -46,7 +46,7 @@ def close_ticket(ticket_id):
     return ticket
 
 
-def update_ticket_from_api(ticket_id, changes):
+def update_ticket_from_api(ticket_id: int, changes: TicketChanges) -> Ticket:
     try:
         return update_ticket(ticket_id, changes)
     except TicketClosedError as error:

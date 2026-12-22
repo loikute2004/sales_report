@@ -8,7 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import GenericAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -45,16 +45,18 @@ class LoginRateThrottle(ScopedRateThrottle):
 
 
 class LoginTokenView(TokenObtainPairView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
     throttle_classes = [LoginRateThrottle]
     serializer_class = TokenObtainPairSerializer
 
+    def get_permissions(self) -> list[BasePermission]:
+        return [AllowAny()]
+
 
 class RefreshTokenView(TokenRefreshView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
     throttle_classes = [LoginRateThrottle]
+
+    def get_permissions(self) -> list[BasePermission]:
+        return [AllowAny()]
 
 
 class LogoutView(APIView):
@@ -77,7 +79,7 @@ class LogoutView(APIView):
             raise ValidationError({"refresh": "Trường refresh là bắt buộc."})
 
         try:
-            token = RefreshToken(raw_token)
+            token = RefreshToken(raw_token)  # type: ignore[arg-type]
         except TokenError as error:
             raise ValidationError({"refresh": "Refresh token không hợp lệ."}) from error
 
