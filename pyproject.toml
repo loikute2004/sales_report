@@ -18,6 +18,7 @@ dependencies = [
     "gunicorn>=23,<24",
     "openpyxl>=3.1,<4",
     "psycopg[binary]>=3.2,<4",
+    "sentry-sdk[django]>=2.30,<3",
     "whitenoise>=6.9,<7",
 ]
 

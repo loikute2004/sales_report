@@ -77,6 +77,20 @@ uv run python manage.py makemigrations --check --dry-run
 docker compose build
 ```
 
+## Deploy và vận hành — Tuần 11
+
+`render.yaml` khai báo demo miễn phí trên Render gồm web Docker, PostgreSQL và
+Key Value. Web có endpoint `/healthz/` kiểm tra kết nối database, tự migrate
+trước khi chạy Gunicorn và bật HTTPS redirect/secure cookies. Nếu cấu hình
+`SENTRY_DSN` trong Render Dashboard, ứng dụng gửi exception tới Sentry.
+
+Đây chỉ là môi trường demo: Free PostgreSQL hết hạn sau 30 ngày và không có
+backup do Render quản lý; filesystem upload/export và Redis Key Value không bền
+vững; web có thể spin down. Không có worker/Beat trên free plan nên tác vụ
+Celery chạy đồng bộ, email bị bỏ qua và lịch nhắc không chạy. Không dùng dữ
+liệu thật. Hướng dẫn tạo Blueprint, tài khoản quản lý, backup/restore và
+rollback nằm tại [`docs/deploy/render-free-demo.md`](docs/deploy/render-free-demo.md).
+
 ## Tác vụ nền và tích hợp — Tuần 8
 
 TicketDesk sử dụng Celery với Redis để gửi email sau khi ticket đổi trạng thái,

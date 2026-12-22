@@ -1,0 +1,77 @@
+services:
+  - type: web
+    name: ticketdesk-demo
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerCommand: sh /app/scripts/render_start.sh
+    healthCheckPath: /healthz/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: SECURE_SSL_REDIRECT
+        value: "true"
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      - key: SECURE_HSTS_INCLUDE_SUBDOMAINS
+        value: "true"
+      - key: SECURE_HSTS_PRELOAD
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ticketdesk-demo-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ticketdesk-demo-cache
+          property: connectionString
+      - key: REDIS_CACHE_URL
+        fromService:
+          type: keyvalue
+          name: ticketdesk-demo-cache
+          property: connectionString
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.dummy.EmailBackend
+      - key: EMAIL_HOST
+        value: localhost
+      - key: EMAIL_PORT
+        value: "1025"
+      - key: DEFAULT_FROM_EMAIL
+        value: ticketdesk@example.invalid
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+    buildFilter:
+      paths:
+        - Dockerfile
+        - .dockerignore
+        - render.yaml
+        - pyproject.toml
+        - uv.lock
+        - config/**
+        - apps/**
+        - templates/**
+        - static/**
+        - src/**
+        - scripts/**
+        - manage.py
+    autoDeployTrigger: commit
+
+  - type: keyvalue
+    name: ticketdesk-demo-cache
+    region: oregon
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+    persistenceMode: "off"
+
+databases:
+  - name: ticketdesk-demo-db
+    plan: free
+    region: oregon
+    databaseName: ticketdesk
+    user: ticketdesk
+    postgresMajorVersion: "16"
+    ipAllowList: []
