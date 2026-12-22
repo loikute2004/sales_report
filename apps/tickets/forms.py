@@ -14,7 +14,12 @@ class TicketForm(forms.ModelForm):
         }
 
 
-class StaffTicketForm(TicketForm):
+class AgentTicketForm(TicketForm):
+    class Meta(TicketForm.Meta):
+        fields = [*TicketForm.Meta.fields, "status"]
+
+
+class ManagerTicketForm(TicketForm):
     class Meta(TicketForm.Meta):
         fields = [*TicketForm.Meta.fields, "status", "assignee"]
         widgets = {

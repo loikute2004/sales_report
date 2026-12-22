@@ -1,19 +1,22 @@
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
+from django.http import HttpResponseRedirect
 from django.urls import reverse_lazy
 from django.views.generic import (
     CreateView,
     DeleteView,
     DetailView,
     ListView,
+    TemplateView,
     UpdateView,
 )
 
 from apps.accounts.models import User
 
-from .forms import StaffTicketForm, TicketForm
+from .forms import AgentTicketForm, ManagerTicketForm, TicketForm
 from .models import Ticket
+from .services import TicketClosedError, get_ticket_dashboard_stats, update_ticket
 
 
 class RoleRequiredMixin(LoginRequiredMixin):
@@ -43,23 +46,47 @@ class TicketQuerysetMixin:
         return queryset.none()
 
 
-class TicketListView(LoginRequiredMixin, TicketQuerysetMixin, ListView):
-    model = Ticket
-    template_name = "tickets/ticket_list.html"
-    context_object_name = "tickets"
-    paginate_by = 20
-
-    def get_queryset(self):
+class TicketListQuerysetMixin(TicketQuerysetMixin):
+    def get_queryset(self) -> QuerySet[Ticket]:
         queryset = super().get_queryset()
         status_value = self.request.GET.get("status", "")
         valid_statuses = {value for value, _label in Ticket.Status.choices}
         if status_value in valid_statuses:
             queryset = queryset.filter(status=status_value)
+
+        priority_value = self.request.GET.get("priority", "")
+        valid_priorities = {str(value) for value, _label in Ticket.Priority.choices}
+        if priority_value in valid_priorities:
+            queryset = queryset.filter(priority=int(priority_value))
+
+        if search_query := self.request.GET.get("q", "").strip():
+            queryset = queryset.filter(
+                Q(title__icontains=search_query)
+                | Q(description__icontains=search_query)
+            )
         return queryset
+
+
+class TicketListView(LoginRequiredMixin, TicketListQuerysetMixin, ListView):
+    model = Ticket
+    template_name = "tickets/ticket_list.html"
+    context_object_name = "tickets"
+    paginate_by = 20
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["status_choices"] = Ticket.Status.choices
+        context["priority_choices"] = Ticket.Priority.choices
+        return context
+
+
+class TicketDashboardView(RoleRequiredMixin, TemplateView):
+    allowed_roles = (User.Role.MANAGER,)
+    template_name = "tickets/dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["dashboard"] = get_ticket_dashboard_stats()
         return context
 
 
@@ -88,8 +115,10 @@ class TicketUpdateView(LoginRequiredMixin, TicketQuerysetMixin, UpdateView):
     success_url = reverse_lazy("tickets:list")
 
     def get_form_class(self):
-        if self.request.user.role in (User.Role.AGENT, User.Role.MANAGER):
-            return StaffTicketForm
+        if self.request.user.role == User.Role.MANAGER:
+            return ManagerTicketForm
+        if self.request.user.role == User.Role.AGENT:
+            return AgentTicketForm
         return TicketForm
 
     def get_queryset(self):
@@ -97,6 +126,17 @@ class TicketUpdateView(LoginRequiredMixin, TicketQuerysetMixin, UpdateView):
         if self.request.user.role == User.Role.CUSTOMER:
             queryset = queryset.filter(status=Ticket.Status.NEW)
         return queryset
+
+    def form_valid(self, form):
+        try:
+            self.object = update_ticket(
+                self.object.pk,
+                form.cleaned_data,
+            )
+        except TicketClosedError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
+        return HttpResponseRedirect(self.get_success_url())
 
 
 class TicketDeleteView(

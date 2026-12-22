@@ -15,3 +15,11 @@ ALLOWED_HOSTS = [
 ]
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS must be set in production.")
+
+if not os.environ.get("DATABASE_URL"):
+    raise ImproperlyConfigured("DATABASE_URL must be set in production.")
+DATABASE_CONFIG = DATABASES["default"]  # noqa: F405
+if DATABASE_CONFIG["ENGINE"] != "django.db.backends.postgresql":
+    raise ImproperlyConfigured(
+        "Production requires PostgreSQL configured through DATABASE_URL."
+    )

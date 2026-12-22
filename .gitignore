@@ -7,6 +7,12 @@ __pycache__/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Local database exports and profiler artifacts
+data/ticketdesk-sqlite-export.json
+*.prof
 
 # IDE
 .vscode/

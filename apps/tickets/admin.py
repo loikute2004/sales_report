@@ -14,6 +14,7 @@ class TicketAdmin(admin.ModelAdmin):
     list_filter = ["status", "priority", "category"]
     search_fields = ["title", "description", "created_by__username"]
     autocomplete_fields = ["assignee", "created_by"]
+    list_select_related = ["assignee", "created_by", "category"]
     readonly_fields = ["created_at", "updated_at"]
 
 
