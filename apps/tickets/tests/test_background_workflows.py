@@ -4,7 +4,8 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.http import FileResponse
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
@@ -21,6 +22,7 @@ from apps.tickets.tasks import (
     notify_status_changed,
     remind_overdue_tickets,
 )
+from apps.tickets.views import TicketReportExportDownloadView
 
 from .factories import AgentFactory, ManagerFactory, TicketFactory, UserFactory
 
@@ -111,16 +113,20 @@ class TicketBackgroundWorkflowTests(TestCase):
 
                 self.assertEqual(rows[1][0], ticket.pk)
                 self.assertEqual(rows[1][1], '\'=HYPERLINK("https://example.test")')
-                self.client.force_login(self.manager)
-                response = self.client.get(
-                    reverse(
-                        "tickets:report-export-download",
-                        args=[report_export.pk],
-                    )
+                request = RequestFactory().get(
+                    reverse("tickets:report-export-download", args=[report_export.pk])
+                )
+                request.user = self.manager
+                response = TicketReportExportDownloadView.as_view()(
+                    request,
+                    pk=report_export.pk,
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("attachment;", response["Content-Disposition"])
-                response.close()
+                self.assertIsInstance(response, FileResponse)
+                self.assertIsNotNone(response.file_to_stream)
+                # Avoid request_finished closing the DB connection inside TestCase.
+                response.file_to_stream.close()
                 report_export.file.delete(save=False)
 
     def test_manager_can_request_and_download_only_own_report(self):

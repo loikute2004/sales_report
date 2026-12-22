@@ -24,6 +24,59 @@ Mọi POST HTMX gửi CSRF token qua header; cập nhật trạng thái chỉ d�
 manager và kiểm tra status theo choices của model trước khi gọi service nghiệp
 vụ. HTMX chỉ thay fragment của kết quả, không thay cả trang.
 
+## Docker và CI/CD — Tuần 10
+
+TicketDesk được đóng gói bằng Dockerfile nhiều stage: môi trường build dùng `uv`
+để cài dependency theo lockfile và thu thập static files; image runtime chạy
+Gunicorn dưới user không phải root. WhiteNoise phục vụ static assets đã nén từ
+image. PostgreSQL, Redis, web, Celery worker, Beat và Mailpit được điều phối bằng
+Docker Compose; migration hoàn tất trước khi web khởi động, còn worker và Beat
+chờ web healthy. PostgreSQL, Redis, media và lịch Beat dùng named volume.
+
+### Chạy toàn hệ thống bằng Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Mở TicketDesk tại <http://127.0.0.1:8000/> và Mailpit tại
+<http://127.0.0.1:8025/>. Tạo tài khoản quản lý trong terminal khác:
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+`.env.example` chỉ cung cấp giá trị mẫu để chạy trên máy cá nhân. Trước khi
+đưa ứng dụng ra mạng hoặc dùng production, cần thay `DJANGO_SECRET_KEY` và
+`DB_PASSWORD`, đặt `ALLOWED_HOSTS`, đồng thời cấu hình SMTP thật bằng
+`COMPOSE_EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` và `DEFAULT_FROM_EMAIL`.
+Không commit `.env` hoặc secret thật. `docker compose down` giữ dữ liệu trong
+volume; chỉ dùng `docker compose down -v` khi chủ động muốn xóa dữ liệu local.
+Nếu các cổng mặc định đang được ứng dụng khác sử dụng, chỉnh `APP_HOST_PORT`,
+`POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` và các cổng Mailpit trong `.env`.
+
+### CI và GitHub Container Registry
+
+GitHub Actions chạy lint, format, mypy, test và kiểm tra migration trên mỗi PR;
+PostgreSQL 16 là database thật của bộ test CI qua `config.settings.ci`. PR còn
+build thử Docker image nhưng không publish. Khi push vào `main` hoặc `develop`,
+workflow build và đẩy image lên GHCR với tag theo tên nhánh và commit SHA dài,
+không phụ thuộc tag `latest`. Quyền publish dùng `GITHUB_TOKEN` của workflow;
+visibility của package GHCR cần được đặt phù hợp trong GitHub Packages.
+
+Kiểm tra tương đương tại local:
+
+```bash
+uv sync --locked --all-groups
+uv run ruff check apps config src tests manage.py
+uv run ruff format --check apps config manage.py
+uv run mypy apps/tickets/api apps/tickets/services.py apps/tickets/models.py apps/accounts/models.py
+uv run pytest
+uv run python manage.py makemigrations --check --dry-run
+docker compose build
+```
+
 ## Tác vụ nền và tích hợp — Tuần 8
 
 TicketDesk sử dụng Celery với Redis để gửi email sau khi ticket đổi trạng thái,
