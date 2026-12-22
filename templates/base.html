@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}TicketDesk{% endblock %}</title>
+    {% load static %}
+    <link rel="icon" href="{% static 'ticketdesk.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/ticketdesk.css' %}">
+  </head>
+  <body class="{% block body_class %}{% endblock %}">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="brand" href="{% if user.is_authenticated %}{% url 'tickets:list' %}{% else %}{% url 'login' %}{% endif %}">
+          <span class="brand__mark" aria-hidden="true"><span></span></span>
+          <span class="brand__name">ticket<span>desk</span></span>
+        </a>
+        {% if user.is_authenticated %}
+          <nav class="site-nav" aria-label="Điều hướng chính">
+            <a class="site-nav__link {% if request.resolver_match.url_name == 'list' %}is-active{% endif %}"
+               href="{% url 'tickets:list' %}">Ticket</a>
+            {% if user.role == "manager" %}
+              <a class="site-nav__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"
+                 href="{% url 'tickets:dashboard' %}">Thống kê</a>
+            {% endif %}
+            {% if user.is_staff or user.role == "manager" %}
+              <a class="site-nav__link" href="{% url 'admin:index' %}">Quản trị</a>
+            {% endif %}
+          </nav>
+          <div class="account-menu">
+            <span class="account-menu__avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+            <span class="account-menu__identity">
+              <strong>{{ user.username }}</strong>
+              <span>{{ user.get_role_display }}</span>
+            </span>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button class="button button--quiet button--small" type="submit">Đăng xuất</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </header>
+    <main class="page-shell {% block main_class %}{% endblock %}">
+      {% if messages %}
+        <div class="message-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="notice notice--{{ message.tags|default:'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <span>TicketDesk <span class="site-footer__dot">·</span> Hỗ trợ rõ ràng, xử lý kịp thời</span>
+        <span class="site-footer__status"><span></span> Hệ thống nội bộ</span>
+      </div>
+    </footer>
+  </body>
+</html>

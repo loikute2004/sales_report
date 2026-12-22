@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Danh sách ticket | TicketDesk{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow"><span class="eyebrow__line"></span> TRUNG TÂM HỖ TRỢ</span>
+      <h1>Ticket <span class="heading-count">{{ page_obj.paginator.count }}</span></h1>
+      <p class="page-heading__description">
+        {% if user.role == "customer" %}Theo dõi các yêu cầu bạn đã gửi.{% elif user.role == "agent" %}Các yêu cầu được giao cho bạn xử lý.{% else %}Theo dõi và điều phối các yêu cầu hỗ trợ.{% endif %}
+      </p>
+    </div>
+    {% if user.role == "customer" %}
+      <a class="button button--primary" href="{% url 'tickets:create' %}">
+        <span class="button__plus" aria-hidden="true">+</span> Tạo ticket
+      </a>
+    {% endif %}
+  </div>
+
+  <section class="panel ticket-panel" aria-labelledby="ticket-list-title">
+    <div class="panel__toolbar">
+      <div>
+        <h2 class="panel__title" id="ticket-list-title">Danh sách yêu cầu</h2>
+        <p class="panel__subtitle">Thông tin mới nhất về các yêu cầu hỗ trợ</p>
+      </div>
+      <form method="get" class="filter-form">
+        <label class="sr-only" for="search">Tìm ticket</label>
+        <input type="search" name="q" id="search" value="{{ request.GET.q }}"
+               placeholder="Tìm ticket..." aria-label="Tìm theo tiêu đề hoặc mô tả">
+        <label class="sr-only" for="status">Lọc theo trạng thái</label>
+        <select name="status" id="status">
+          <option value="">Tất cả trạng thái</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        <label class="sr-only" for="priority">Lọc theo ưu tiên</label>
+        <select name="priority" id="priority">
+          <option value="">Mọi mức ưu tiên</option>
+          {% for value, label in priority_choices %}
+            <option value="{{ value }}" {% if request.GET.priority == value|stringformat:"s" %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="button button--secondary" type="submit">Lọc</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table class="ticket-table">
+        <thead>
+          <tr>
+            <th scope="col">Mã</th>
+            <th scope="col">Yêu cầu</th>
+            <th scope="col">Trạng thái</th>
+            <th scope="col">Ưu tiên</th>
+            <th scope="col">Người tạo</th>
+            <th scope="col">Người xử lý</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td><span class="ticket-id">#{{ ticket.pk|stringformat:"04d" }}</span></td>
+              <td>
+                <a class="ticket-title" href="{% url 'tickets:detail' ticket.pk %}">{{ ticket.title }}</a>
+                <span class="ticket-category">{{ ticket.category.name }}</span>
+              </td>
+              <td>
+                <span class="status-badge status-badge--{{ ticket.status }}">
+                  <span class="status-badge__dot"></span>{{ ticket.get_status_display }}
+                </span>
+              </td>
+              <td>
+                <span class="priority-label priority-label--{{ ticket.get_priority_display|slugify }}">
+                  {{ ticket.get_priority_display }}
+                </span>
+              </td>
+              <td><span class="person-name">{{ ticket.created_by.username }}</span></td>
+              <td>
+                {% if ticket.assignee %}
+                  <span class="assignee"><span class="assignee__avatar">{{ ticket.assignee.username|first|upper }}</span>{{ ticket.assignee.username }}</span>
+                {% else %}
+                  <span class="muted-text">Chưa phân công</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <span class="empty-state__icon" aria-hidden="true">⌕</span>
+                  <strong>Chưa có ticket nào</strong>
+                  <span>{% if request.GET.status %}Thử chọn trạng thái khác để xem thêm.{% else %}Các yêu cầu hỗ trợ sẽ xuất hiện ở đây.{% endif %}</span>
+                  {% if user.role == "customer" and not request.GET.status %}
+                    <a class="button button--secondary" href="{% url 'tickets:create' %}">Tạo yêu cầu đầu tiên</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_paginated %}
+      <nav class="pagination" aria-label="Phân trang">
+        <span class="pagination__summary">
+          Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }} trong {{ page_obj.paginator.count }} yêu cầu
+        </span>
+        <div class="pagination__controls">
+          {% if page_obj.has_previous %}
+            <a class="pagination__button" href="?page={{ page_obj.previous_page_number }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}&q={{ request.GET.q|urlencode }}" aria-label="Trang trước">←</a>
+          {% else %}
+            <span class="pagination__button is-disabled" aria-hidden="true">←</span>
+          {% endif %}
+          <span class="pagination__current">{{ page_obj.number }} <span>/ {{ page_obj.paginator.num_pages }}</span></span>
+          {% if page_obj.has_next %}
+            <a class="pagination__button" href="?page={{ page_obj.next_page_number }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}&q={{ request.GET.q|urlencode }}" aria-label="Trang sau">→</a>
+          {% else %}
+            <span class="pagination__button is-disabled" aria-hidden="true">→</span>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  </section>
+{% endblock %}
