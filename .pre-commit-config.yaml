@@ -1,0 +1,24 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff lint
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+        exclude: ^(src/sales_report/sales\.py|tests/test_sales\.py)$
+      - id: mypy-ticketdesk
+        name: mypy business logic
+        entry: uv run mypy apps/tickets/api apps/tickets/services.py apps/tickets/models.py apps/accounts/models.py
+        language: system
+        pass_filenames: false
+      - id: pytest-weekly-suite
+        name: pytest and coverage threshold
+        entry: uv run pytest
+        language: system
+        pass_filenames: false

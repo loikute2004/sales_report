@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Danh sách ticket | TicketDesk{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow"><span class="eyebrow__line"></span> TRUNG TÂM HỖ TRỢ</span>
+      <h1>Ticket <span class="heading-count" id="ticket-count">{{ page_obj.paginator.count }}</span></h1>
+      <p class="page-heading__description">
+        {% if user.role == "customer" %}Theo dõi các yêu cầu bạn đã gửi.{% elif user.role == "agent" %}Các yêu cầu được giao cho bạn xử lý.{% else %}Theo dõi và điều phối các yêu cầu hỗ trợ.{% endif %}
+      </p>
+    </div>
+    {% if user.role == "customer" %}
+      <a class="button button--primary" href="{% url 'tickets:create' %}">
+        <span class="button__plus" aria-hidden="true">+</span> Tạo ticket
+      </a>
+    {% endif %}
+  </div>
+
+  <section class="panel ticket-panel" aria-labelledby="ticket-list-title">
+    <div class="panel__toolbar">
+      <div>
+        <h2 class="panel__title" id="ticket-list-title">Danh sách yêu cầu</h2>
+        <p class="panel__subtitle">Thông tin mới nhất về các yêu cầu hỗ trợ</p>
+      </div>
+      <form method="get" action="{% url 'tickets:list' %}" class="filter-form"
+            id="ticket-filter-form">
+        <label class="sr-only" for="search">Tìm ticket</label>
+        <input type="search" name="q" id="search" value="{{ request.GET.q }}"
+               placeholder="Tìm ticket..." aria-label="Tìm theo tiêu đề hoặc mô tả"
+               autocomplete="off"
+               hx-get="{% url 'tickets:list' %}"
+               hx-trigger="input changed delay:300ms"
+               hx-include="#status, #priority"
+               hx-target="#ticket-results"
+               hx-swap="outerHTML"
+               hx-push-url="true"
+               hx-indicator="#ticket-loading">
+        <label class="sr-only" for="status">Lọc theo trạng thái</label>
+        <select name="status" id="status" aria-label="Lọc theo trạng thái"
+                hx-get="{% url 'tickets:list' %}"
+                hx-trigger="change"
+                hx-include="#search, #priority"
+                hx-target="#ticket-results"
+                hx-swap="outerHTML"
+                hx-push-url="true"
+                hx-indicator="#ticket-loading">
+          <option value="">Tất cả trạng thái</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        <label class="sr-only" for="priority">Lọc theo ưu tiên</label>
+        <select name="priority" id="priority" aria-label="Lọc theo ưu tiên"
+                hx-get="{% url 'tickets:list' %}"
+                hx-trigger="change"
+                hx-include="#search, #status"
+                hx-target="#ticket-results"
+                hx-swap="outerHTML"
+                hx-push-url="true"
+                hx-indicator="#ticket-loading">
+          <option value="">Mọi mức ưu tiên</option>
+          {% for value, label in priority_choices %}
+            <option value="{{ value }}" {% if request.GET.priority == value|stringformat:"s" %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="button button--secondary" type="submit">Lọc</button>
+      </form>
+    </div>
+
+    <p class="htmx-indicator filter-loading" id="ticket-loading" role="status">
+      Đang cập nhật danh sách…
+    </p>
+    {% include "tickets/_ticket_results.html" %}
+  </section>
+{% endblock %}

@@ -1,0 +1,22 @@
+meta {
+  name: Create ticket
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/tickets/
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  title: Ticket thử nghiệm từ Bruno
+  description: Yêu cầu hỗ trợ kiểm tra API.
+  category: {{categoryId}}
+  priority: 2
+}

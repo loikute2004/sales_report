@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Đăng nhập | TicketDesk{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block main_class %}page-shell--login{% endblock %}
+
+{% block content %}
+  <section class="login-layout" aria-labelledby="login-title">
+    <div class="login-intro">
+      <span class="eyebrow"><span class="eyebrow__line"></span> KHÔNG GIAN HỖ TRỢ NỘI BỘ</span>
+      <h1>Việc cần xử lý,<br><span>luôn trong tầm mắt.</span></h1>
+      <p>Tiếp nhận yêu cầu, theo dõi tiến độ và phối hợp cùng nhau — gọn gàng trong một nơi.</p>
+      <div class="login-promise">
+        <span class="login-promise__icon" aria-hidden="true">✓</span>
+        <span>Đúng người phụ trách. Rõ từng bước xử lý.</span>
+      </div>
+    </div>
+
+    <div class="login-card">
+      <div class="login-card__heading">
+        <span class="login-card__icon" aria-hidden="true">↗</span>
+        <span class="eyebrow">CHÀO MỪNG TRỞ LẠI</span>
+      </div>
+      <h2 id="login-title">Đăng nhập</h2>
+      <p class="login-card__subtitle">Nhập thông tin tài khoản để tiếp tục.</p>
+
+      {% if form.errors %}
+        <div class="notice notice--error" role="alert">
+          Tên đăng nhập hoặc mật khẩu chưa chính xác. Vui lòng thử lại.
+        </div>
+      {% endif %}
+
+      <form method="post" class="form form--login">
+        {% csrf_token %}
+        <div class="field">
+          <label for="{{ form.username.id_for_label }}">Tên đăng nhập</label>
+          <input
+            type="text"
+            name="{{ form.username.html_name }}"
+            id="{{ form.username.id_for_label }}"
+            value="{{ form.username.value|default:'' }}"
+            autocomplete="username"
+            required>
+          {% for error in form.username.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="field">
+          <label for="{{ form.password.id_for_label }}">Mật khẩu</label>
+          <input
+            type="password"
+            name="{{ form.password.html_name }}"
+            id="{{ form.password.id_for_label }}"
+            autocomplete="current-password"
+            required>
+          {% for error in form.password.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="button button--primary button--wide" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="login-card__footnote"><span aria-hidden="true">⌑</span> Tài khoản được quản lý bởi bộ phận hỗ trợ.</p>
+    </div>
+  </section>
+{% endblock %}

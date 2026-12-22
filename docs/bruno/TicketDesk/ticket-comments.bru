@@ -1,0 +1,19 @@
+meta {
+  name: Add comment
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/tickets/{{ticketId}}/comments/
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  content: Bình luận thử nghiệm từ Bruno.
+}

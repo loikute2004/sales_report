@@ -1,0 +1,15 @@
+meta {
+  name: List tickets
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/tickets/?page=1&page_size=20&status=new&ordering=-created_at
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
